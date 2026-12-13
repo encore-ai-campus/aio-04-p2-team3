@@ -12,6 +12,7 @@ fastapi==0.115.12
 python-multipart==0.0.20
 uvicorn==0.34.2
 langgraph==1.2.25
+langgraph-checkpoint-sqlite==3.2.0
 # router.py에서 직접 사용하는 FastAPI 하위 의존성 (호환 버전은 FastAPI가 제한)
 starlette
 # 문서 미리보기는 아래 M3의 Pillow, pypdfium2도 사용합니다.

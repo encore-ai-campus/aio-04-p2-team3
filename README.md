@@ -2,14 +2,20 @@
 
 ## 현재 프로젝트 실행
 
-저장소 루트에서 PowerShell을 열고 다음 명령을 실행합니다. `.env`에는 사용하는 외부 API의 키를 로컬에서 설정합니다. `.env`는 Git에 올리지 않습니다.
+Windows에서 새로 클론한 저장소의 `Run.bat`을 실행합니다. Python 3.12가 필요하며 `py -0p` 또는 `python3.12 --version`으로 설치 여부를 확인할 수 있습니다. 배치파일은 저장소 위치로 이동해 `.venv`를 만들고 `requirements.txt`를 설치한 뒤 같은 Python으로 서버를 시작합니다. 처음 실행할 때는 패키지 설치를 위한 인터넷 연결이 필요합니다. `.env`에는 사용하는 외부 API의 키를 로컬에서 설정합니다. `.env`는 Git에 올리지 않습니다.
 
-```powershell
-python -m pip install -r requirements.txt
-python -m uvicorn dev.app:app --host 127.0.0.1 --port 8005
+CMD에서 직접 실행하려면:
+
+```cmd
+cd /d C:\test\AIO4_Second_Project
+py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m uvicorn dev.app:app --host 127.0.0.1 --port 8005
 ```
 
-브라우저에서 `http://127.0.0.1:8005/ui/`를 열고 `http://127.0.0.1:8005/health`로 서버 상태를 확인합니다. Windows에서 `python`이 실행되지 않으면 설치된 Python 또는 `.venv\Scripts\python.exe`를 사용합니다. M2의 로컬 MCP와 M3 OCR 모델은 사용하는 기능에 따라 별도로 준비해야 합니다.
+PowerShell에서는 첫 줄을 `Set-Location '<클론한 저장소 경로>'`로 바꾸고, 나머지 명령은 동일하게 실행합니다. `py -3.12`가 실행되지 않지만 `python3.12`가 있다면 첫 설치 명령을 `python3.12 -m venv .venv`로 바꿉니다. 둘 다 실행되지 않으면 Python 3.12를 설치한 뒤 다시 실행합니다. 이미 만든 `.venv`가 다른 Python 버전이라면 해당 가상환경을 제거하고 Python 3.12로 다시 만듭니다. 전역 Python 3.15에서 설치하면 `onnxruntime` 설치가 실패할 수 있고, 전역 `uvicorn`으로 실행하면 가상환경의 `fastapi`를 찾지 못할 수 있습니다. `langgraph.checkpoint.sqlite` 오류는 `requirements.txt`의 `langgraph-checkpoint-sqlite`를 설치하면 해결됩니다.
+
+브라우저에서 `http://127.0.0.1:8005/ui/`를 열고 `http://127.0.0.1:8005/health`로 서버 상태를 확인합니다. M2의 로컬 MCP와 M3 OCR 모델은 사용하는 기능에 따라 별도로 준비해야 합니다.
 
 ## 검증 명령
 
