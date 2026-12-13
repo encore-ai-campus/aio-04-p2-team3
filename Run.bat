@@ -29,6 +29,8 @@ if errorlevel 1 (
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt
 if errorlevel 1 (
     echo Dependency installation failed. See the pip error above.
+    echo Close any other Run.bat or pip process using this folder, then retry.
+    pause
     exit /b 1
 )
 

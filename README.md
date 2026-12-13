@@ -15,6 +15,10 @@ py -3.12 -m venv .venv
 
 PowerShell에서는 첫 줄을 `Set-Location '<클론한 저장소 경로>'`로 바꾸고, 나머지 명령은 동일하게 실행합니다. `py -3.12`가 실행되지 않지만 `python3.12`가 있다면 첫 설치 명령을 `python3.12 -m venv .venv`로 바꿉니다. 둘 다 실행되지 않으면 Python 3.12를 설치한 뒤 다시 실행합니다. 이미 만든 `.venv`가 다른 Python 버전이라면 해당 가상환경을 제거하고 Python 3.12로 다시 만듭니다. 전역 Python 3.15에서 설치하면 `onnxruntime` 설치가 실패할 수 있고, 전역 `uvicorn`으로 실행하면 가상환경의 `fastapi`를 찾지 못할 수 있습니다. `langgraph.checkpoint.sqlite` 오류는 `requirements.txt`의 `langgraph-checkpoint-sqlite`를 설치하면 해결됩니다.
 
+같은 폴더에서 `Run.bat`이나 `pip install`을 동시에 여러 번 실행하면 Windows 파일 잠금 오류(`WinError 32`)가 날 수 있습니다. 설치가 끝날 때까지 한 번만 실행하고, 실패했다면 다른 실행 창을 닫은 뒤 다시 실행합니다.
+
+PNG/JPG 및 스캔 PDF 판독에는 `3_analytics/.ocr_models/`의 `ch_PP-OCRv5_det_mobile.onnx`, `korean_PP-OCRv5_rec_mobile.onnx`가 필요합니다. 두 파일을 Git 변경사항에 포함했습니다. 이 변경사항을 커밋·공유한 뒤 새로 클론하면 함께 내려받습니다. 기존 클론에서 모델이 없으면 최신 변경사항을 받은 뒤 이미지를 다시 업로드하세요.
+
 브라우저에서 `http://127.0.0.1:8005/ui/`를 열고 `http://127.0.0.1:8005/health`로 서버 상태를 확인합니다. M2의 로컬 MCP와 M3 OCR 모델은 사용하는 기능에 따라 별도로 준비해야 합니다.
 
 ## 검증 명령
