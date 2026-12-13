@@ -51,16 +51,16 @@ def calculate_work_pay(file_path, person, start_date, end_date, items, condition
         ocr_confirmed=supplied.pop('ocr_confirmed',False)
         if not isinstance(ocr_confirmed,bool):
             return response('error',error='ocr_confirmed는 확인된 참/거짓 값이어야 합니다.')
-        engine=import_module('modules.3_analytics.roster_payroll')
+        engine=import_module('3_analytics.roster_payroll')
         # Reject unknown fields before opening any file; never echo input values.
         engine.Options.model_validate(supplied)
         if identity_key is not None and (not isinstance(identity_key,str) or not identity_key):
             return response('error',error='identity_key는 서버 내부의 비어 있지 않은 문자열이어야 합니다.')
         if 'worker_id' in person and not identity_key:
             return response('missing_input',['익명 직원 ID를 발급할 때 사용한 서버 내부 identity_key가 필요합니다.'])
-        readers=import_module('modules.3_analytics.roster_readers')
-        dialogue=import_module('modules.3_analytics.roster_conversation')
-        common=import_module('modules.3_analytics.work_records')
+        readers=import_module('3_analytics.roster_readers')
+        dialogue=import_module('3_analytics.roster_conversation')
+        common=import_module('3_analytics.work_records')
         path=Path(file_path);sheets=readers.read_roster(path)
         names=readers.office.worker_names(sheets)
         key=identity_key.encode() if identity_key else secrets.token_bytes(32)

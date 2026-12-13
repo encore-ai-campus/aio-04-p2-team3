@@ -40,7 +40,7 @@ TERMS = (
                   ("work_hours",), ("근무시간", "출퇴근시간")),
     CanonicalTerm("wage_statement", ("임금명세서",),
                   ("wage_components", "payment_period", "pay_period", "payment_date", "gross_pay", "deductions", "total_deduction", "net_pay"), ("급여명세서", "월급명세서", "급여내역서")),
-    # 문서의 기본 facts·상세 날짜를 제17조 기재 점검 후보로 연결한다.
+    # M3___.md의 기본 facts·상세 날짜를 제17조 기재 점검 후보로 연결한다.
     # 연결은 기재 후보일 뿐, 적법성이나 지급 의무를 확정하지 않는다.
     CanonicalTerm("contract_terms", ("근로조건 명시", "근로계약"),
                   ("monthly_salary", "base_salary", "hourly_wage", "work_hours", "contract_period",
@@ -98,7 +98,7 @@ def map_document_facts(facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def map_statement_details(details: dict[str, Any]) -> list[dict[str, Any]]:
     """M3 상세 항목 후보를 연결하되 원문 이름과 확인 필요 표시를 보존한다."""
     mapped = []
-    # 문서의 STATEMENT_LABELS·DATE_LABELS는 이미 표준 field로 추출된다.
+    # M3___.md의 STATEMENT_LABELS·DATE_LABELS는 이미 표준 field로 추출된다.
     # 날짜·금액을 새로운 법적 결론으로 바꾸지 않고 출처 위치와 검토 표시를 유지한다.
     for group in ("critical_amounts", "dates"):
         values = details.get(group) or {}

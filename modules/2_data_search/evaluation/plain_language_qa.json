@@ -1,0 +1,65 @@
+[
+  {
+    "id": "conditions-in-writing",
+    "split": "reported_miss",
+    "question": "입사한 지 석 달 됐는데 일하기로 한 조건을 종이든 파일이든 받은 적이 없어요.",
+    "expect_law": "근로기준법",
+    "expect_any": ["제17조"]
+  },
+  {
+    "id": "unpaid-while-employed",
+    "split": "reported_miss",
+    "question": "아직 재직 중인데 약속한 월급날이 지났고 이번 달 급여가 안 들어왔어요.",
+    "expect_law": "근로기준법",
+    "expect_any": ["제43조"]
+  },
+  {
+    "id": "short-notice-dismissal",
+    "split": "reported_miss",
+    "question": "6개월째 일하는데 회사가 어제 처음으로 오늘까지만 나오라고 했어요. 미리 알려주지 않은 데 대한 돈이 있나요?",
+    "expect_law": "근로기준법",
+    "expect_any": ["제26조"]
+  },
+  {
+    "id": "conditions-paraphrase",
+    "split": "paraphrase",
+    "question": "새로 알바 시작했는데 일할 조건이 적힌 문서는 못 받았어요. 사장한테 받아야 하나요?",
+    "expect_law": "근로기준법",
+    "expect_any": ["제17조"]
+  },
+  {
+    "id": "unpaid-paraphrase",
+    "split": "paraphrase",
+    "question": "지금도 출근하는데 월급이 안 나왔어요. 다음 달까지 기다리라고만 하네요.",
+    "expect_law": "근로기준법",
+    "expect_any": ["제43조"]
+  },
+  {
+    "id": "notice-paraphrase",
+    "split": "paraphrase",
+    "question": "사장이 갑자기 내일부터 출근하지 말라고 했어요. 사전에 아무 안내도 못 받았는데 어떻게 되나요?",
+    "expect_law": "근로기준법",
+    "expect_any": ["제26조"]
+  },
+  {
+    "id": "control-wage-statement",
+    "split": "control",
+    "question": "회사에서 월급은 제때 받았지만 급여명세서를 못 받았어요.",
+    "expect_law": "근로기준법",
+    "expect_any": ["제48조"]
+  },
+  {
+    "id": "control-final-wages",
+    "split": "control",
+    "question": "퇴사한 지 14일이 넘었는데 회사가 마지막 월급을 아직 안 줍니다.",
+    "expect_law": "근로기준법",
+    "expect_any": ["제36조"]
+  },
+  {
+    "id": "control-written-dismissal",
+    "split": "control",
+    "question": "회사에서 해고 사유와 날짜를 구두로만 통지했는데 서면 해고 통지를 받아야 하나요?",
+    "expect_law": "근로기준법",
+    "expect_any": ["제27조"]
+  }
+]

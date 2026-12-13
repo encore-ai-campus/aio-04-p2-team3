@@ -14,8 +14,8 @@ def main() -> int:
         print("Korean Law MCP 런타임을 설치한 뒤 다시 실행하세요.", file=sys.stderr)
         return 1
 
-    sys.path.insert(0, str(module.parent.parent))
-    api = import_module("modules.2_data_search.law_api")
+    sys.path.insert(0, str(module.parent))
+    api = import_module("2_data_search.law_api")
     try:
         oc = api._read_oc()
     except api.LawAPIError as error:

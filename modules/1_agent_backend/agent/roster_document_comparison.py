@@ -43,7 +43,7 @@ def compare(payroll: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]
             detail = f"계약서 {rate:,}원, 근무표 계산 {roster_rate:,}원입니다. 계약 변경이나 적용 기간을 확인해야 합니다."
     elif kind == "payslip":
         from .contract_payslip_comparison import payslip_period
-        parsed = import_module("modules.3_analytics.payslip_v2.extractor").extract_payslip(document)
+        parsed = import_module("3_analytics.payslip_v2.extractor").extract_payslip(document)
         period = payslip_period(parsed, data)
         dates = [str(row.get("date") or "")[:7] for row in payroll.get("records") or []]
         months = {date for date in dates if re.fullmatch(r"20\d{2}-\d{2}", date)}

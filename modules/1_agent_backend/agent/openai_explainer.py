@@ -8,8 +8,9 @@ from typing import Any
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field
+from .prompt_history import CURRENT
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL = "gpt-6.2-sol"
 
 
@@ -44,7 +45,7 @@ def generate_explanations(summary_items: list[dict[str, Any]], client: Any = Non
 
     if client is None:
         from openai import OpenAI
-        client = OpenAI(timeout=10.0, max_retries=0)
+        client = OpenAI(timeout=CURRENT["explanation_timeout_s"], max_retries=0)
     result = client.responses.parse(
         model=os.getenv("OPENAI_MODEL", DEFAULT_MODEL),
         instructions=(

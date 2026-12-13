@@ -500,8 +500,8 @@ def _convert_workbook_separately(source, target, receipt):
     options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     try:
         subprocess.run(
-            [sys.executable, "-B", "-m", "modules.2_data_search.document_office", str(source), str(target), str(receipt)],
-            cwd=Path(__file__).resolve().parents[2], env=environment, timeout=45, check=True,
+            [sys.executable, "-B", "-m", "2_data_search.document_office", str(source), str(target), str(receipt)],
+            cwd=Path(__file__).resolve().parents[1], env=environment, timeout=45, check=True,
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **options,
         )
         result = json.loads(receipt.read_text(encoding="utf-8"))

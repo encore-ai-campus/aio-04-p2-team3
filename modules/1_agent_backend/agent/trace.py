@@ -11,8 +11,9 @@ import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from .prompt_history import CURRENT
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 MAX_EVENTS = 200
 _FOLDER_CACHE: dict[str, Path | None] = {}
 
@@ -28,7 +29,7 @@ def _folder() -> Path | None:
         return None
     if setting in _FOLDER_CACHE:
         return _FOLDER_CACHE[setting]
-    target = str(os.getenv("M1_TRACE_DIR") or (ROOT / "modules" / "runtime" / "traces"))
+    target = str(os.getenv("M1_TRACE_DIR") or (ROOT / "dev" / "traces"))
     try:
         Path(target).mkdir(parents=True, exist_ok=True)
         folder: Path | None = Path(target)
@@ -65,6 +66,7 @@ def record(state: dict, *, node: str, status: str, duration_ms: float,
     event = {
         "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
         "run_id": state.get("run_id"),
+        "settings_version": CURRENT["version"],
         "node": node,
         "status": status,
         "duration_ms": round(duration_ms, 2),

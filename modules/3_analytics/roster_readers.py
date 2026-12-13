@@ -9,9 +9,9 @@ from pathlib import Path
 import re
 import struct
 
-office = import_module('modules.3_analytics.office_readers')
+office = import_module('3_analytics.office_readers')
 SUPPORTED = {'.xlsx', '.pdf', '.hwpx', '.hwp', '.png', '.jpg', '.jpeg'}
-header_role = import_module('modules.3_analytics.roster_headers').header_role
+header_role = import_module('3_analytics.roster_headers').header_role
 
 
 def _sheet(part, rows, *, pages=None, basis='office_block', method='text', issues=()):
@@ -151,7 +151,7 @@ def _ocr_grid(image, part, page, basis):
     import cv2
     import numpy as np
     if not _local_ocr_ready(): raise ValueError('로컬 OCR 모델이 없습니다. 설치·다운로드 승인이 필요합니다.')
-    readers = import_module('modules.3_analytics.document_readers')
+    readers = import_module('3_analytics.document_readers')
     text = readers._recognize_with_positions(image)
     tokens = text.ocr_tokens
     gray = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2GRAY)
@@ -227,7 +227,7 @@ def read_roster(path):
     elif suffix=='.pdf': sheets = _pdf(path)
     if suffix in {'.png','.jpg','.jpeg'}:
         from PIL import Image, ImageOps
-        import_module('modules.3_analytics.document_readers').validate_image(path)
+        import_module('3_analytics.document_readers').validate_image(path)
         with Image.open(path) as source, ImageOps.exif_transpose(source) as oriented:
             with oriented.convert('RGB') as image:
                 image.thumbnail((3000,3000))

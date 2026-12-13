@@ -125,8 +125,6 @@ def _terminate_tree(process):
 
 def run_worker(path,pages,timeout_seconds,config):
     env=os.environ.copy()
-    project_root = str(Path(__file__).resolve().parents[2])
-    env['PYTHONPATH'] = os.pathsep.join(filter(None, (project_root, env.get('PYTHONPATH', ''))))
     env.update(M3_GRANITE_MODEL_DIR=str(config['model_dir']),HF_HUB_OFFLINE='1',HF_HUB_DISABLE_TELEMETRY='1',
                HF_HOME=str(ROOT/'.venv'/'hf-cache'),HF_HUB_DISABLE_PROGRESS_BARS='1',
                OMP_NUM_THREADS='4',MKL_NUM_THREADS='4',PYTHONIOENCODING='utf-8')
@@ -740,7 +738,7 @@ def main():
     parser.add_argument('--run',action='store_true',help='명시적 정밀 분석 요청. 서버 기능 설정도 필요')
     parser.add_argument('--worker',action='store_true',help=argparse.SUPPRESS)
     parser.add_argument('--openai',action='store_true',help='검토 완료 텍스트로 OpenAI 분석 실행')
-    parser.add_argument('--env-file',help='API 설정 파일. 기본값: modules/3_analytics/.env')
+    parser.add_argument('--env-file',help='API 설정 파일. 기본값: 3_analytics/.env')
     parser.add_argument('--reviewed-text',help='개인정보 제거를 검토한 UTF-8 텍스트 파일')
     parser.add_argument('--privacy-reviewed',action='store_true',help='전송 텍스트의 개인정보 제거 확인')
     parser.add_argument('--prepare-openai',help='로컬 마스킹 텍스트를 새 파일로 저장. 외부 전송 없음')

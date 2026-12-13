@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from fastapi import UploadFile
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 ALLOWED_SUFFIXES = {".pdf", ".png", ".jpg", ".jpeg", ".docx", ".xlsx", ".hwpx", ".hwp"}
 MAX_BYTES = 20 * 1024 * 1024
 FILE_ID = re.compile(r"^[0-9a-f]{32}$")
@@ -20,7 +20,7 @@ RETENTION = timedelta(hours=24)
 
 
 def upload_dir() -> Path:
-    target = Path(os.environ.get("M1_UPLOAD_DIR", ROOT / "modules" / "runtime" / "uploads")).resolve()
+    target = Path(os.environ.get("M1_UPLOAD_DIR", ROOT / "dev" / "uploads")).resolve()
     target.mkdir(parents=True, exist_ok=True)
     return target
 

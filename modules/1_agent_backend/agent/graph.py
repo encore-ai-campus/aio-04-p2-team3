@@ -13,7 +13,7 @@ from ..api.file_store import resolve_file
 from ..api.extraction_cache import load_extraction, save_extraction
 from ..api.review_store import valid_review
 
-contracts = import_module("modules.1_agent_backend.schemas.contracts")
+contracts = import_module("1_agent_backend.schemas.contracts")
 logger = logging.getLogger(__name__)
 timing_logger = logging.getLogger("uvicorn.error")
 DISCLAIMER = "본 서비스는 일반적인 법령 정보 제공이며 법률 자문이 아닙니다."

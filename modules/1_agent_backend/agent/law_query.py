@@ -40,7 +40,7 @@ ARTICLE = re.compile(r"제\s*\d{1,4}\s*조(?:의\s*\d{1,3})?(?:\s*제\s*\d{1,2}\
 
 
 def _explicit_refs(masked_question: str) -> list[str]:
-    terms = import_module("modules.2_data_search.labor_terms")
+    terms = import_module("2_data_search.labor_terms")
     laws = sorted(terms.LABOR_LAWS, key=len, reverse=True)
     found = []
     occupied: list[tuple[int, int]] = []
@@ -69,7 +69,7 @@ def build_law_query(*, case: CaseState, current_issues: list[str], focus: dict[s
     if skill:
         parts.append(skill.label)
         parts.extend(alias for alias in skill.aliases if alias in masked_question)
-    local_terms = import_module("modules.2_data_search.labor_terms")
+    local_terms = import_module("2_data_search.labor_terms")
     parts.extend(topic.legal for topic in local_terms.matched_topics(masked_question + " " + masked_note)[:4])
     parts.extend(_explicit_refs(masked_question))
     table = yaml.safe_load(SLOTS.read_text(encoding="utf-8"))
@@ -103,6 +103,6 @@ def build_law_query(*, case: CaseState, current_issues: list[str], focus: dict[s
 
 
 def allowed_categories(categories: list[str] | None) -> list[str]:
-    legal = import_module("modules.2_data_search.labor_terms")
+    legal = import_module("2_data_search.labor_terms")
     allowed = {topic.category for topic in legal.TOPICS}
     return [category for category in (categories or []) if category in allowed][:5]

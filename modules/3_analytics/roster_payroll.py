@@ -15,8 +15,8 @@ import secrets
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-office = import_module('modules.3_analytics.office_readers')
-header_role = import_module('modules.3_analytics.roster_headers').header_role
+office = import_module('3_analytics.office_readers')
+header_role = import_module('3_analytics.roster_headers').header_role
 D = Decimal
 DAY = re.compile(r'(?<![\d:])(?:(\d{4})\s*[년./-]\s*)?(\d{1,2})\s*[월./-]\s*(\d{1,2})(?:\s*일)?(?![\d:])')
 CLOCK = r'(?:익일\s*|다음날\s*)?(?:[01]?\d|2[0-3]|24):[0-5]\d'
@@ -293,7 +293,7 @@ def calculate_roster(path, question, settings=None, *, sheets=None):
         if parsed_sheets:
             fmt = Path(path).suffix.lower().lstrip('.')
             if fmt in ('png','jpg','jpeg'): fmt='image'
-            data['work_records'] = import_module('modules.3_analytics.work_records').normalize(
+            data['work_records'] = import_module('3_analytics.work_records').normalize(
                 observations, parsed_sheets, source_format=fmt, worker_id=data['worker_id'],
                 hourly_wage=(settings or {}).get('hourly_wage') or None, diagnostics=record_diagnostics)
         return dict(status=status, data=data, sources=[], missing_inputs=list(missing), error=error)
@@ -310,7 +310,7 @@ def calculate_roster(path, question, settings=None, *, sheets=None):
             except ValueError:
                 return response('missing_input', ['계산 기간의 날짜 형식·실제 날짜·시작일과 종료일 순서를 확인하세요.'])
         if sheets is None:
-            sheets = import_module('modules.3_analytics.roster_readers').read_roster(Path(path))
+            sheets = import_module('3_analytics.roster_readers').read_roster(Path(path))
         parsed_sheets = sheets
         names = office.worker_names(sheets)
         mentioned = [n for n in names if re.search(r'(?<![가-힣A-Za-z])'+re.escape(n)+r'(?=$|[의은는이가을를님와과\s,.:!?])', question)]

@@ -9,81 +9,7 @@ const lookupPanel = $("lookup");
 side.append(preview);
 // Reuse the token-protected original viewer inline in the one side panel.
 preview.showModal = function () { this.setAttribute("open", ""); };
-let previewOrigin=null;
-const expandedPreview=$("preview-expanded");
-function updatePreviewClose(){
-  text("preview-close",expandedPreview.open?"닫기":"접기");
-  $("preview-close").setAttribute("aria-label",expandedPreview.open?"원문 팝업 닫기":"원문 보기 접기");
-  $("preview-close").setAttribute("aria-expanded",String(!expandedPreview.open&&preview.open));
-}
-function centerPreviewEvidence(){
-  const mark=$("preview-marks").querySelector(".preview-mark");
-  if(mark)$("preview-viewport").scrollTop=Math.max(0,(parseFloat(mark.style.top)+parseFloat(mark.style.height)/2)/100*$("preview-stage").clientHeight-$("preview-viewport").clientHeight/2);
-}
-function collapsePreview(){
-  if(!expandedPreview.open)return;
-  expandedPreview.close();side.append(preview);
-  updatePreviewClose();
-  text("preview-expand","크게 보기");
-  requestAnimationFrame(()=>{preview.scrollIntoView({block:"start",behavior:"smooth"});centerPreviewEvidence();$("preview-expand").focus({preventScroll:true});});
-}
-preview.close = function () {
-  if(expandedPreview.open){expandedPreview.close();side.append(preview);text("preview-expand","크게 보기");}
-  this.removeAttribute("open");
-  updatePreviewClose();
-  if(previewOrigin){side.scrollTo({top:previewOrigin.top,behavior:"smooth"});previewOrigin.trigger?.focus({preventScroll:true});previewOrigin=null;}
-};
-const inlineOpenPreview=openPreview;
-openPreview=async function(fileId,page,rawText="",sourcePart=null,sourceCell=null,keepPosition=false){
-  const viewport=$("preview-viewport");
-  const saved={side:side.scrollTop,modal:expandedPreview.scrollTop,image:viewport.scrollTop};
-  if(keepPosition)viewport.style.minHeight=viewport.clientHeight+"px";
-  if(!preview.open)previewOrigin={top:side.scrollTop,trigger:document.activeElement};
-  text("preview-evidence",rawText);$("preview-evidence").hidden=!rawText;
-  const loading=inlineOpenPreview(fileId,page,rawText,sourcePart,sourceCell);
-  updatePreviewClose();
-  const loadingSequence=state.previewSeq;
-  if(preview.open&&!expandedPreview.open&&!keepPosition)preview.scrollIntoView({block:"start",behavior:"smooth"});
-  await loading;
-  if(keepPosition&&preview.open&&loadingSequence===state.previewSeq){
-    await $("preview-image").decode().catch(()=>{});
-    if(loadingSequence!==state.previewSeq)return;
-    viewport.style.minHeight="";
-    side.scrollTop=saved.side;expandedPreview.scrollTop=saved.modal;viewport.scrollTop=saved.image;
-  }
-};
-$("preview-expand").onclick=()=>{
-  if(expandedPreview.open){collapsePreview();return;}
-  expandedPreview.append(preview);expandedPreview.showModal();text("preview-expand","축소 보기");
-  updatePreviewClose();
-  requestAnimationFrame(centerPreviewEvidence);
-};
-expandedPreview.addEventListener("cancel",event=>{event.preventDefault();collapsePreview();});
-expandedPreview.addEventListener("keydown",event=>{if(event.key==="Escape")event.stopPropagation();});
-expandedPreview.addEventListener("click",event=>{if(event.target===expandedPreview)collapsePreview();});
-const sideResize=$("side-resize");
-let resizingSide=false;
-function setSideWidth(width){
-  const maximum=Math.max(320,window.innerWidth-320);
-  const value=Math.round(Math.max(320,Math.min(maximum,width)));
-  document.body.style.setProperty("--side-width",value+"px");
-  sideResize.setAttribute("aria-valuemax",String(maximum));
-  sideResize.setAttribute("aria-valuenow",String(value));
-}
-sideResize.addEventListener("pointerdown",event=>{
-  if(event.button!==0)return;
-  event.preventDefault();resizingSide=true;sideResize.setPointerCapture(event.pointerId);
-  document.body.classList.add("side-resizing");
-});
-sideResize.addEventListener("pointermove",event=>{if(resizingSide)setSideWidth(window.innerWidth-event.clientX);});
-function stopSideResize(){resizingSide=false;document.body.classList.remove("side-resizing");}
-sideResize.addEventListener("pointerup",stopSideResize);
-sideResize.addEventListener("pointercancel",stopSideResize);
-sideResize.addEventListener("lostpointercapture",stopSideResize);
-sideResize.addEventListener("keydown",event=>{
-  if(!["ArrowLeft","ArrowRight","Home"].includes(event.key))return;
-  event.preventDefault();setSideWidth(event.key==="Home"?440:side.getBoundingClientRect().width+(event.key==="ArrowLeft"?24:-24));
-});
+preview.close = function () { this.removeAttribute("open"); };
 function closeSide() {
   clearPreview(); side.hidden = true; document.body.classList.remove("side-open", "lookup-open");
   document.querySelectorAll(".chat-actions button.on").forEach(b => { b.classList.remove("on"); b.setAttribute("aria-expanded", "false"); });
@@ -187,9 +113,10 @@ function openTurnPanel(turn, kind, button, focusKey=null) {
       row.append(externalLink("공식 원문 보기 ↗",ref.url));target.append(row);
     });
     if(!seen.size){appendMessage(target,turn.result.law_lookup_status === "unavailable"
-      ? "공식 법령 자동 조회를 완료하지 못했습니다. 아래 원문에서 적용 조항을 직접 확인해 주세요."
+      ? "공식 법령 자동 조회를 완료하지 못했습니다. 서버의 법제처 조회 설정을 확인해 주세요."
       : "이 답변에서 확인된 법령 근거가 없습니다.");
-      if(turn.result.payroll?.requested_scope==="weekly_holiday")target.append(externalLink("근로기준법 제55조 공식 원문 보기 ↗","https://www.law.go.kr/lsLinkProc.do?joNo=005500&lsNm=%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95&mode=11"));}
+      if(turn.result.payroll?.requested_scope==="weekly_holiday")target.append(externalLink("근로기준법 제55조 공식 원문 보기 ↗","https://www.law.go.kr/lsLinkProc.do?joNo=005500&lsNm=%EA%B7%BC%EB%A1%9C%EA%B8%B0%EC%A4%80%EB%B2%95&mode=11"));
+      else if(turn.result.law_lookup_status === "unavailable")target.append(externalLink("국가법령정보센터에서 직접 검색 ↗","https://www.law.go.kr/"));}
     if(!turn.result.contract_review && turn.result.precedents?.length){
       const cases=element("details","");cases.append(element("summary","",`관련 판례·해석례 ${turn.result.precedents.length}건`));
       turn.result.precedents.forEach(item=>cases.append(sourceCard(item,"case")));target.append(cases);
@@ -212,7 +139,7 @@ function openTurnPanel(turn, kind, button, focusKey=null) {
     const row=element("section","");row.append(element("p","",item.message || item.raw_text || item.label || ""));target.append(row);
   });
   if(!facts.length)appendMessage(target,"이 답변에 연결된 문서 추출값이 없습니다.");
-  turn.files.forEach(file=>{const b=element("button","preview-source-link",file.filename+" · 원본 보기");b.type="button";b.onclick=()=>openPreview(file.file_id,1,"");target.append(b);});
+  turn.files.forEach(file=>{const b=element("button","",file.filename+" · 원본 보기");b.type="button";b.onclick=()=>openPreview(file.file_id,1,"");target.append(b);});
   // Render extraction details directly into this answer’s evidence panel.
   if((turn.result.documents || []).length){
     const details=element("details","");details.append(element("summary","","문서 추출값·기재 점검 전체 보기"));
@@ -322,7 +249,7 @@ async function sendChat(event){
       try{state.uploaded=conversation.activeFiles;request=makeRequest();}finally{state.uploaded=all;}
       if(comparing)request.question=`계약서와 급여명세서 대조: ${question}`;
       $("question").value="";
-      state.request=request;renderResult(await streamAnalysis(request,null));
+      state.request=request;renderResult(await streamAnalysis(request));
     }
     $("question").value="";state.selectedFiles=[];renderSelectedFiles();
   }catch(error){$("question").value=question;node.append(element("p","chat-answer","분석을 완료하지 못했습니다."),element("p","",safeFailure(error)),element("p","chat-note","입력과 첨부를 확인하고 다시 보내주세요. 이전 답변은 유지됩니다."));}

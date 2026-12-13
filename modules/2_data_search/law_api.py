@@ -184,28 +184,29 @@ class LawAPI:
             **params) -> ET.Element:
         endpoint = "lawService" if detail else "lawSearch"
         key = _cache_key(endpoint, target, params)
-        payload = _CACHE.get(key)
-        if payload is None:
+        cached = _CACHE.get(key)
+        payload = cached
+        if cached is None:
             query = urlencode({"OC": self._oc, "target": target, "type": "XML", **params})
             payload = self._download(f"{BASE_URL}/DRF/{endpoint}.do?{query}", target, timeout)
-            _CACHE.put(key, payload, CACHE_DETAIL_TTL if detail else CACHE_SEARCH_TTL)
         try:
             root = ET.fromstring(payload)
         except ET.ParseError:
             raise LawAPIError(f"법제처 API의 XML 응답이 유효하지 않습니다 ({target}).") from None
-        plain = (root.text or "").strip()
-        if root.tag == "Law" and not len(root) and (
-            "존재하지" in plain or ("일치하는" in plain and "없습니다" in plain)
-        ):
-            return ET.Element("empty")
         result_code = field(root, "resultCode")
         result_message = field(root, "resultMsg")
         if (root.tag.lower() in {"html", "response", "error", "resultmsg"}
                 or result_code not in {"", "0", "00"}
                 or (result_message and result_message.casefold() != "success" and not result_code)):
             raise LawAPIError(f"법제처 API가 요청을 거부했습니다. OC, 활용 권한과 호출 IP 등록을 확인하세요 ({target}).")
+        plain = (root.text or "").strip()
         if not len(root) and plain:
-            raise LawAPIError(f"법제처 API의 응답 형식이 유효하지 않습니다 ({target}).")
+            if root.tag == "Law" and ("존재하지" in plain or ("일치하는" in plain and "없습니다" in plain)):
+                root = ET.Element("empty")
+            else:
+                raise LawAPIError(f"법제처 API의 응답 형식이 유효하지 않습니다 ({target}).")
+        if cached is None:
+            _CACHE.put(key, payload, CACHE_DETAIL_TTL if detail else CACHE_SEARCH_TTL)
         return root
 
     def _download(self, url: str, target: str, timeout: float) -> bytes:

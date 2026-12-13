@@ -16,6 +16,7 @@ issue_links = import_module("modules.2_data_search.issue_links")
 scope = import_module("modules.2_data_search.scope_guard")
 ranking = import_module("modules.2_data_search.article_ranking")
 semantic = import_module("modules.2_data_search.semantic_retrieval")
+plain_language = import_module("modules.2_data_search.plain_language")
 
 # 순위 감점 규칙: 여러 현장 표현 자료가 동시에 매칭되면 더 구체적으로 매칭된(긴 별칭) 자료의
 # 조문을 한 단계씩 앞세운다. 평가에서 규칙의 효과를 비교할 수 있도록 모듈 수준에서 끌 수 있다.
@@ -173,6 +174,11 @@ def search_law_articles(
     *,
     include_cases: bool = False,
 ) -> dict[str, Any]:
+    return _search_law_articles(issue, reference_date, categories, limit, include_cases=include_cases)
+
+
+def _search_law_articles(issue, reference_date, categories, limit, *, include_cases=False,
+                         use_plain_language=False):
     missing = [key for key, value in (("issue", issue), ("reference_date", reference_date))
                if not isinstance(value, str) or not value.strip()]
     if missing:
@@ -222,9 +228,27 @@ def search_law_articles(
         plan_data["issue_links"] = issue_links.build_issue_links(issue, categories, citations, document_clauses,
                                                                  matches, [], plan)
         return drf.response("error", data=plan_data, error=str(error))
+    if use_plain_language and not citations and not document_clauses:
+        preferred = plain_language.preferred_articles(issue)
+        if preferred:
+            articles = _prioritize_plain_language(api, as_of, articles, preferred, limit)
     sources = [statutes.ArticleSource.model_validate(article).model_dump() for article in articles]
     groups = issue_links.build_issue_links(issue, categories, citations, document_clauses, matches, sources, plan)
     if include_cases:
         issue_links.attach_cases(api, groups, reference_date)
     data = {"articles": articles, "term_mappings": mappings, "issue_links": groups, **plan_data}
     return api.result(articles, data, sources)
+
+
+def _prioritize_plain_language(api, as_of, articles, preferred, limit):
+    labor = {item["article"]: item for item in articles if item["law"] == terms.LABOR}
+    if any(label not in labor for label in preferred):
+        try:
+            labor.update((item["article"], item) for item in statutes.law_articles(api, terms.LABOR, as_of))
+        except drf.LawAPIError as error:
+            message = str(error)
+            if message not in api.warnings:
+                api.warnings.append(message)
+    prioritized = [labor[label] for label in preferred if label in labor]
+    keys = {(item["law"], item["article"]) for item in prioritized}
+    return (prioritized + [item for item in articles if (item["law"], item["article"]) not in keys])[:limit]

@@ -5,7 +5,6 @@ const state = { selectedFiles: [], uploaded: [], request: null, sessionId: null,
 const supported = new Set(["pdf", "png", "jpg", "jpeg", "docx", "xlsx", "hwpx", "hwp"]);
 const maxFileCount = 5;
 const maxFileBytes = 20 * 1024 * 1024;
-const progressStepIntervalMs = 2000;
 const fieldNames = {
   break_time: "휴게시간", break_minutes: "휴게시간(분)", workplace: "근무장소",
   job_description: "업무내용", working_days: "근무일", holidays: "휴일", wage_basis: "임금 산정 기준",
@@ -100,12 +99,17 @@ function errorMessage(error) {
 }
 async function api(path, options = {}) {
   let response;
-  try { response = await fetch(path, options); }
-  catch { throw new Error("서버에 연결할 수 없습니다. 실행 상태를 확인해 주세요."); }
+  try { response = await fetch(path, { ...options, signal: options.signal ||
+    (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(180000) : undefined) }); }
+  catch (error) { throw new Error(error?.name === "TimeoutError" ?
+    "응답 시간이 초과되었습니다. 연결 상태를 확인하고 다시 시도해 주세요." :
+    "서버에 연결할 수 없습니다. 실행 상태를 확인해 주세요."); }
   let body;
   try { body = await response.json(); }
   catch { throw new Error("서버 오류가 발생했습니다 (HTTP " + response.status + "). 잠시 후 다시 시도해 주세요."); }
   if (!response.ok) {
+    if (response.status === 401 || response.status === 403)
+      throw new Error("접근 권한 또는 파일 보관 기간을 확인해 주세요.");
     const detail = body.detail;
     const message = typeof detail === "string" ? detail : JSON.stringify(detail || body);
     throw new Error(message || "요청에 실패했습니다.");
@@ -199,33 +203,35 @@ async function cleanupUploads() {
   })));
 }
 // Show only server-approved progress labels; never show model reasoning or document contents.
-async function renderProgressEvent(event, lastStepShownAt) {
-  if (!["running", "completed", "failed"].includes(event.status)) return lastStepShownAt;
-  if (typeof event.message !== "string" || !event.message) return lastStepShownAt;
+function renderProgressEvent(event) {
+  if (!["running", "completed", "failed"].includes(event.status)) return;
+  if (typeof event.message !== "string" || !event.message) return;
   const list = $("progress-steps");
-  const current = list.children[list.children.length-1];
-  if(current?.textContent===event.message)return lastStepShownAt;
-  if(lastStepShownAt!=null){
-    const remaining=Math.ceil(progressStepIntervalMs-(Date.now()-lastStepShownAt));
-    if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
-  }
-  const item = element("li", "", "");
+  const current = list.firstElementChild;
+  const updatesCurrent = current && event.status !== "running" && current.dataset.stage === event.stage &&
+    current.classList.contains("active");
+  const item = updatesCurrent ? current : element("li", "", "");
   item.className = event.status === "running" ? "active" : event.status === "completed" ? "done" : "error";
   item.textContent = event.message;
-  item.dataset.stage=event.stage||"step";
-  list.replaceChildren(...Array.from(list.children).slice(-2),item);
-  if(typeof window!=="undefined"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-    for(const row of list.children)row.animate?.([{transform:"translateY(64px)",opacity:.5},{transform:"translateY(0)",opacity:1}],{duration:650,easing:"cubic-bezier(0.45,0,0.2,1)"});
+  if (!updatesCurrent) {
+    item.dataset.stage = event.stage || "step";
+    list.replaceChildren(item);
   }
-  lastStepShownAt=Date.now();
   $("progress-message").hidden = true;
-  return lastStepShownAt;
 }
-async function streamAnalysis(request, lastStepShownAt) {
-  const response = await fetch("/v1/analyze/stream", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request), cache: "no-store"
-  });
+async function streamAnalysis(request) {
+  let response;
+  try {
+    response = await fetch("/v1/analyze/stream", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request), cache: "no-store", signal:
+        typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(180000) : undefined
+    });
+  } catch (error) {
+    throw new Error(error?.name === "TimeoutError" ?
+      "분석 응답 시간이 초과되었습니다. 다시 시도해 주세요." :
+      "서버에 연결할 수 없습니다. 실행 상태를 확인해 주세요.");
+  }
   if (!response.ok) {
     let detail;
     try { detail = (await response.json()).detail; } catch {}
@@ -238,12 +244,8 @@ async function streamAnalysis(request, lastStepShownAt) {
   async function consume(line) {
     if (!line.trim()) return;
     const event = JSON.parse(line);
-    if (event.type === "progress") lastStepShownAt = await renderProgressEvent(event, lastStepShownAt);
-    else if (event.type === "result") {
-      lastStepShownAt=await renderProgressEvent({stage:"answer_output",status:"running",message:"답변 출력 중입니다."},lastStepShownAt);
-      await new Promise(resolve=>setTimeout(resolve,700));
-      result=event.data;
-    }
+    if (event.type === "progress") renderProgressEvent(event);
+    else if (event.type === "result") result = event.data;
     else if (event.type === "error") throw new Error(event.message || "분석에 실패했습니다.");
   }
   try {
@@ -442,10 +444,10 @@ $("lookup-date").value = defaultDate();
 $("files").addEventListener("change", (event) => addFiles(event.target.files));
 $("lookup-form").addEventListener("submit", lookup);
 $("preview-prev").addEventListener("click", () => {
-  if (state.preview && state.preview.page > 1) openPreview(state.preview.fileId, state.preview.page - 1, "", null, null, true);
+  if (state.preview && state.preview.page > 1) openPreview(state.preview.fileId, state.preview.page - 1);
 });
 $("preview-next").addEventListener("click", () => {
-  if (state.preview && state.preview.page < state.preview.pages) openPreview(state.preview.fileId, state.preview.page + 1, "", null, null, true);
+  if (state.preview && state.preview.page < state.preview.pages) openPreview(state.preview.fileId, state.preview.page + 1);
 });
 $("preview-close").addEventListener("click", clearPreview);
 $("preview-panel").addEventListener("close", () => {

@@ -12,12 +12,12 @@ from pathlib import Path
 from secrets import token_urlsafe
 from ..agent.consultation import masked_text
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 SESSION_TTL = timedelta(hours=24)
 
 
 def _folder() -> Path:
-    folder = Path(os.environ.get("M1_SESSION_DIR", ROOT / "modules" / "runtime" / "sessions")).resolve()
+    folder = Path(os.environ.get("M1_SESSION_DIR", ROOT / "dev" / "sessions")).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
