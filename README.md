@@ -1,5 +1,17 @@
 # 근로기준법.zip
 
+## Render 배포
+
+Web Service를 저장소 루트에서 생성합니다. 브랜치는 `main`, Language는 `Python 3`, Root Directory는 빈칸으로 설정합니다. 저장소의 `.python-version`이 Python 3.12를 지정합니다.
+
+| 항목 | 값 |
+| --- | --- |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `python -m uvicorn dev.app:app --host 0.0.0.0 --port $PORT` |
+| Health Check Path | `/health` |
+
+필요한 외부 서비스 키는 Render의 Environment에 `OPENAI_API_KEY`, `LAW_API_OC`, `M1_REVIEW_API_KEY`로 등록합니다. 로컬 `.env`는 배포하지 않습니다. 배포 후 `/health`와 `/ui/`를 확인합니다. 기본 파일 시스템의 `dev/uploads/`, `dev/reviews/`, `dev/sessions/`, SQLite 파일은 재시작 또는 재배포 후 보존되지 않으므로 장기 보관이 필요한 운영 환경에서는 별도 영구 저장소가 필요합니다.
+
 ## 현재 프로젝트 실행
 
 Windows에서 새로 클론한 저장소의 `Run.bat`을 실행합니다. Python 3.12가 필요하며 `py -0p` 또는 `python3.12 --version`으로 설치 여부를 확인할 수 있습니다. 배치파일은 저장소 위치로 이동해 `.venv`를 만들고 `requirements.txt`를 설치한 뒤 같은 Python으로 서버를 시작합니다. 처음 실행할 때는 패키지 설치를 위한 인터넷 연결이 필요합니다. `.env`에는 사용하는 외부 API의 키를 로컬에서 설정합니다. `.env`는 Git에 올리지 않습니다.
