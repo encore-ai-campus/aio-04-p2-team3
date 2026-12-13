@@ -1,4 +1,5 @@
 .venv/
+.venv312/
 __pycache__/
 .pytest_cache/
 .env
@@ -14,6 +15,8 @@ dev/uploads/
 dev/reviews/
 dev/sessions/
 dev/cases.sqlite3
+dev/cases.sqlite3-shm
+dev/cases.sqlite3-wal
 dev/traces/
 dev/.pytest-*/
 .uv-cache/
