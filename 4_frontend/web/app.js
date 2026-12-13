@@ -203,23 +203,21 @@ async function renderProgressEvent(event, lastStepShownAt) {
   if (!["running", "completed", "failed"].includes(event.status)) return lastStepShownAt;
   if (typeof event.message !== "string" || !event.message) return lastStepShownAt;
   const list = $("progress-steps");
-  const current = list.firstElementChild;
-  const updatesCurrent = current && event.status !== "running" && current.dataset.stage === event.stage &&
-    current.classList.contains("active");
-  if (!updatesCurrent) {
-    if (lastStepShownAt !== null) {
-      const remaining = Math.ceil(progressStepIntervalMs - (performance.now() - lastStepShownAt));
-      if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
-    }
+  const current = list.children[list.children.length-1];
+  if(current?.textContent===event.message)return lastStepShownAt;
+  if(lastStepShownAt!=null){
+    const remaining=Math.ceil(progressStepIntervalMs-(Date.now()-lastStepShownAt));
+    if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
   }
-  const item = updatesCurrent ? current : element("li", "", "");
+  const item = element("li", "", "");
   item.className = event.status === "running" ? "active" : event.status === "completed" ? "done" : "error";
   item.textContent = event.message;
-  if (!updatesCurrent) {
-    item.dataset.stage = event.stage || "step";
-    list.replaceChildren(item);
-    lastStepShownAt = performance.now();
+  item.dataset.stage=event.stage||"step";
+  list.replaceChildren(...Array.from(list.children).slice(-2),item);
+  if(typeof window!=="undefined"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    for(const row of list.children)row.animate?.([{transform:"translateY(64px)",opacity:.5},{transform:"translateY(0)",opacity:1}],{duration:650,easing:"cubic-bezier(0.45,0,0.2,1)"});
   }
+  lastStepShownAt=Date.now();
   $("progress-message").hidden = true;
   return lastStepShownAt;
 }
@@ -241,7 +239,11 @@ async function streamAnalysis(request, lastStepShownAt) {
     if (!line.trim()) return;
     const event = JSON.parse(line);
     if (event.type === "progress") lastStepShownAt = await renderProgressEvent(event, lastStepShownAt);
-    else if (event.type === "result") result = event.data;
+    else if (event.type === "result") {
+      lastStepShownAt=await renderProgressEvent({stage:"answer_output",status:"running",message:"답변 출력 중입니다."},lastStepShownAt);
+      await new Promise(resolve=>setTimeout(resolve,700));
+      result=event.data;
+    }
     else if (event.type === "error") throw new Error(event.message || "분석에 실패했습니다.");
   }
   try {
@@ -440,10 +442,10 @@ $("lookup-date").value = defaultDate();
 $("files").addEventListener("change", (event) => addFiles(event.target.files));
 $("lookup-form").addEventListener("submit", lookup);
 $("preview-prev").addEventListener("click", () => {
-  if (state.preview && state.preview.page > 1) openPreview(state.preview.fileId, state.preview.page - 1);
+  if (state.preview && state.preview.page > 1) openPreview(state.preview.fileId, state.preview.page - 1, "", null, null, true);
 });
 $("preview-next").addEventListener("click", () => {
-  if (state.preview && state.preview.page < state.preview.pages) openPreview(state.preview.fileId, state.preview.page + 1);
+  if (state.preview && state.preview.page < state.preview.pages) openPreview(state.preview.fileId, state.preview.page + 1, "", null, null, true);
 });
 $("preview-close").addEventListener("click", clearPreview);
 $("preview-panel").addEventListener("close", () => {
