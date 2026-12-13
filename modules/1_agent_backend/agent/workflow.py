@@ -41,7 +41,7 @@ BUDGET_MESSAGE = "분석 단계 한도에 도달했습니다. 질문 범위를 �
 def _max_steps() -> int:
     """Tool 관찰 횟수 상한. 배포 없이 환경 변수로 줄일 수 있다."""
     try:
-        return max(0, int(os.getenv("M1_MAX_TOOL_STEPS", MAX_TOOL_STEPS)))
+        return max(0, min(MAX_TOOL_STEPS, int(os.getenv("M1_MAX_TOOL_STEPS", MAX_TOOL_STEPS))))
     except (TypeError, ValueError):
         return MAX_TOOL_STEPS
 
@@ -114,6 +114,14 @@ def _save_case(state: WorkflowState) -> dict[str, Any]:
     case.reference_date = payload.get("reference_date") or case.reference_date
     case.reference_date_source = "user" if payload.get("reference_date") else case.reference_date_source
     case.document_ids = list(dict.fromkeys([*case.document_ids, *(payload.get("file_ids") or [])]))
+    # Keep a bounded, structured reminder across turns. Raw answers and document text
+    # stay in their existing stores and never enter the short context summary.
+    parts = ["쟁점: " + ", ".join(issue[:40] for issue in case.active_issues[-8:])] if case.active_issues else []
+    if case.pending_question:
+        parts.append("미해결 항목: " + case.pending_question.slot)
+    if case.document_ids:
+        parts.append(f"연결 문서: {len(case.document_ids)}개")
+    case.summary = " | ".join(parts)[:600]
     SQLiteCaseRepository().save(case)
     state["response"]["case_id"] = case.case_id
     state["response"]["thread_id"] = case.thread_id
@@ -349,6 +357,9 @@ def _decide(state: WorkflowState) -> dict[str, Any]:
         # M2 can identify topics even when official lookup fails. Preserve those
         # topics and document checks, while keeping all legal conclusions pending.
         options, fallback = ["assemble"], "assemble"
+    elif last == "laws" and status in {"error", "missing_input", "none"}:
+        # A failed lookup has no trustworthy law result to assemble.
+        options, fallback = ["finish"], "finish"
     elif last == "assemble" and has_plan and reviewed:
         options, fallback = ["calculate", "explain"], "calculate"
     elif last == "assemble" and has_plan:
@@ -452,6 +463,7 @@ def _contract_review(state: WorkflowState) -> dict[str, Any]:
                 result["details"]["laws"].extend(refs)
             except (TypeError, ValueError, OSError, KeyError):
                 logger.warning("계약서 검토 법령 조회 실패: issue=%s", index)
+    response["law_lookup_status"] = ("verified" if result["details"]["laws"] else "unavailable")
     return {"response": response, "last_action": "contract_review"}
 
 
@@ -486,6 +498,7 @@ def _laws(state: WorkflowState) -> dict[str, Any]:
     except Exception as exc:
         logger.error("법령 Tool 처리 실패: type=%s", type(exc).__name__)
         response["missing_inputs"].append("법령·판례 조회 실패: 서버 설정 또는 연결 상태 확인")
+        response["law_lookup_status"] = "unavailable"
         _emit(state, "laws", "failed", "법령 조회에 실패했습니다.")
         return {"law": None, "response": response, "source_text": source_text,
                 "law_attempts": attempts, "last_action": "laws"}
@@ -493,9 +506,10 @@ def _laws(state: WorkflowState) -> dict[str, Any]:
         timing_logger.info("M1 law lookup duration=%.3fs", perf_counter() - started)
     response["missing_inputs"].extend(law.missing_inputs)
     if law.status == "error":
+        response["law_lookup_status"] = "unavailable"
         response["missing_inputs"].append("법령·판례 조회 실패: 서버 설정 또는 연결 상태 확인")
         if "LAW_API_OC" in (law.error or ""):
-            response["missing_inputs"].append("법령 조회 설정 필요: LAW_API_OC를 루트 .env 또는 modules/2_data_search/.env에 설정하세요.")
+            response["missing_inputs"].append("법령 조회 설정 필요: LAW_API_OC를 루트 .env 또는 2_data_search/.env에 설정하세요.")
     elif law.status == "missing_input":
         response["status"] = "needs_input"
     _emit(state, "laws", "completed" if law.status in {"success", "empty"} else "failed",
@@ -683,6 +697,8 @@ def _match(state: WorkflowState) -> dict[str, Any]:
         any(doc.get("kind") == "unknown" or doc.get("status") != "success"
             for doc in response["documents"]) else "no_issue_found")
     response["missing_inputs"] = list(dict.fromkeys(response["missing_inputs"]))
+    response["law_lookup_status"] = ("verified" if any(item["law_refs"] for item in response["summary_items"])
+                                     else "unavailable")
     if law.status == "empty" and not response["summary_items"]:
         response["status"] = "needs_input" if response["missing_inputs"] else "out_of_scope"
     elif any(item["law_refs"] for item in response["summary_items"]):
@@ -831,6 +847,28 @@ def _document_read_note(response: dict[str, Any]) -> str:
 def _validate(state: WorkflowState) -> dict[str, Any]:
     _emit(state, "validation", "running", "출처와 인용을 검증하고 있습니다.")
     response = validate_response(state["response"])
+    invalid_explanation = any(text in response.get("missing_inputs", []) for text in
+                              ("AI 설명의 법령·판례 인용 확인", "AI 설명의 출처·수치 확인"))
+    # One bounded correction pass. Only verified-source items are sent to the
+    # generator, and its replacement must pass the same validator again.
+    generator = state.get("explanation_generator")
+    if invalid_explanation and generator is not None:
+        try:
+            corrected = generator([item for item in response.get("summary_items", [])
+                                   if item.get("law_refs")])
+            if isinstance(corrected, dict):
+                for item in response.get("summary_items", []):
+                    replacement = corrected.get(item.get("topic_id"))
+                    if isinstance(replacement, str) and replacement.strip():
+                        item["description"] = replacement.strip()
+                response = validate_response(response)
+                for item in response.get("summary_items", []):
+                    for issue in response.get("matched_issues") or []:
+                        if issue.get("issue_id") == item.get("topic_id"):
+                            issue["description"] = item["description"]
+        except Exception as exc:
+            logger.error("AI 설명 재검증 실패: type=%s", type(exc).__name__)
+        response["correction_attempts"] = 1
     # M1: 검증 실패한 설명만 안전한 문장으로 교체한 뒤 답변을 다시 합성한다.
     if response.get("status") == "partial" and any(
             text in response.get("missing_inputs", []) for text in

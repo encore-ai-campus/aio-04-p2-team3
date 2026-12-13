@@ -82,7 +82,7 @@ def _roster_weekly_estimate(sheets, worker, state, records, dialogue):
 def _public_laws(reference_date, issue='근로기준법 제50조 제54조 제55조 제56조'):
     """Only fixed public terms go to M2, never names or uploaded contents."""
     try:
-        tools = import_module('modules.1_agent_backend.agent.tools').get_registered_tools()
+        tools = import_module('1_agent_backend.agent.tools').get_registered_tools()
         response = tools['search_law_articles'](
             issue=issue, reference_date=reference_date, include_cases=False)
         articles = {(item.get('law'), item.get('article'), item.get('url')): item
@@ -112,9 +112,9 @@ def _evidence(sheets, data, file_id, token):
     basis = next((s.get('location_basis') for s in sheets if s.get('location_basis')), 'office_block')
     method = 'ocr' if any(s.get('extraction_method') == 'ocr' for s in sheets) else 'text'
     # M3가 읽은 실제 셀만 근거로 쓴다. 계산한 분수나 사용자 답변을 원문 인용처럼 만들지 않는다.
-    names = import_module('modules.3_analytics.office_readers').worker_names(sheets)
-    identity = import_module('modules.3_analytics.roster_conversation').identity
-    mask_pages = import_module('modules.3_analytics.extract')._mask_pages
+    names = import_module('3_analytics.office_readers').worker_names(sheets)
+    identity = import_module('3_analytics.roster_conversation').identity
+    mask_pages = import_module('3_analytics.extract')._mask_pages
     selected_name = next((name for name in names if identity(name, token) == data.get('worker_id')), None)
     source_rows = {(sheet['part'], row['row']): row for sheet in sheets for row in sheet['rows']}
 
@@ -199,8 +199,8 @@ def _evidence(sheets, data, file_id, token):
 def _roster_evidence(sheets, data, state, facts, file_id, token):
     """Present only classifications and amounts returned by the local calculator."""
     from collections import defaultdict
-    office = import_module('modules.3_analytics.office_readers')
-    dialogue = import_module('modules.3_analytics.roster_conversation')
+    office = import_module('3_analytics.office_readers')
+    dialogue = import_module('3_analytics.roster_conversation')
     names = office.worker_names(sheets)
     name = next((value for value in names if dialogue.identity(value, token) == data.get('worker_id')), None)
     if not name or not data.get('records'):
@@ -353,8 +353,8 @@ SCHEDULE_ISSUES = ['연장근로', '야간근로', '휴일근로', '주휴수당
 
 
 def _schedule_names(sheets):
-    office = import_module('modules.3_analytics.office_readers')
-    engine = import_module('modules.3_analytics.roster_payroll')
+    office = import_module('3_analytics.office_readers')
+    engine = import_module('3_analytics.roster_payroll')
     names = []
     for name in office.worker_names(sheets):
         if len(name) > 30 or '\n' in name:
@@ -380,8 +380,8 @@ def _classify_schedule(sheets, question):
 
 
 def _sufficiency_schedule(sheets, question, answer, previous_state, token):
-    dialogue = import_module('modules.3_analytics.roster_conversation')
-    office = import_module('modules.3_analytics.office_readers')
+    dialogue = import_module('3_analytics.roster_conversation')
+    office = import_module('3_analytics.office_readers')
     names = _schedule_names(sheets)
     text = answer or question
     mentioned = dialogue.mentions(text, office.worker_names(sheets))
@@ -395,7 +395,7 @@ def _sufficiency_schedule(sheets, question, answer, previous_state, token):
     if not name:
         return {'status': 'need_required', 'missing': 'person_filter', 'names': names}
     info = dialogue.document_info(sheets, name)
-    engine = import_module('modules.3_analytics.roster_payroll')
+    engine = import_module('3_analytics.roster_payroll')
     parsed, _ = engine._records(sheets, name, engine.Options.model_validate(
         {**info['options'], 'worker_name': name, 'overnight_confirmed': True}))
     if not parsed:
@@ -442,7 +442,7 @@ def _work_conditions(info):
 
 
 def _respond_schedule(payload, answer, sheets, file_id, path, token, previous_state):
-    dialogue = import_module('modules.3_analytics.roster_conversation')
+    dialogue = import_module('3_analytics.roster_conversation')
     question = str(payload.get('question') or '')
     classified = _classify_schedule(sheets, answer or question)
     if classified is None:
@@ -613,12 +613,12 @@ def _respond_schedule(payload, answer, sheets, file_id, path, token, previous_st
 def local_roster_response(payload, answer='', mode='answer'):
     files = [(file_id, authorized_file(file_id, (payload.get('file_access_tokens') or {}).get(file_id)))
              for file_id in payload.get('file_ids', [])]
-    readers = import_module('modules.3_analytics.roster_readers')
+    readers = import_module('3_analytics.roster_readers')
     spreadsheets = [(file_id, path) for file_id, path in files if path is not None and path.suffix.lower() in readers.SUPPORTED]
     if not spreadsheets:
         return None
-    office = import_module('modules.3_analytics.office_readers')
-    dialogue = import_module('modules.3_analytics.roster_conversation')
+    office = import_module('3_analytics.office_readers')
+    dialogue = import_module('3_analytics.roster_conversation')
     question = str(payload.get('question') or '')
     manual = payload.get('payroll')
     previous = payload.get('_roster_state')

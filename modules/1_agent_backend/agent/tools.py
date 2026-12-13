@@ -34,9 +34,9 @@ def get_registered_tools() -> dict[str, Any]:
                                 "m3_precision",
                             )
     # M1 패키지 모듈은 정상 import해 dataclass가 sys.modules를 참조할 수 있게 한다.
-    mapping = import_module("modules.1_agent_backend.agent.term_mapping")
-    guidance = import_module("modules.1_agent_backend.agent.reference_guidance")
-    knowledge = import_module("modules.1_agent_backend.agent.external_knowledge")
+    mapping = import_module("1_agent_backend.agent.term_mapping")
+    guidance = import_module("1_agent_backend.agent.reference_guidance")
+    knowledge = import_module("1_agent_backend.agent.external_knowledge")
     
 
     return {

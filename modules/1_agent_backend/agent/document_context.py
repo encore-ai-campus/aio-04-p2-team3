@@ -47,7 +47,7 @@ def select_context(question: str, documents: dict[str, Any],
               for item in passages]
     if len(passages) > 8:
         try:
-            semantic = import_module("modules.2_data_search.semantic_retrieval")
+            semantic = import_module("2_data_search.semantic_retrieval")
             encoder = semantic.configured_encoder()
             if encoder is not None:
                 query = encoder.encode(["query: " + question])[0]
@@ -89,7 +89,7 @@ def legal_search_terms(context: list[dict[str, Any]]) -> list[str]:
     for term in TERMS:
         if any(re.sub(r"\s+", "", alias) in text for alias in term.legal_terms + term.aliases):
             terms.append(term.legal_terms[0])
-    topics = import_module("modules.2_data_search.labor_terms").TOPICS
+    topics = import_module("2_data_search.labor_terms").TOPICS
     for topic in topics:
         if any(len(alias) >= 3 and re.sub(r"\s+", "", alias) in text for alias in topic.aliases):
             terms.append(topic.legal)

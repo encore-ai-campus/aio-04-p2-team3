@@ -12,7 +12,7 @@ import zipfile
 import zlib
 from xml.etree import ElementTree as ET
 
-header_role = import_module('modules.3_analytics.roster_headers').header_role
+header_role = import_module('3_analytics.roster_headers').header_role
 
 MAX_BYTES = 80 * 1024 * 1024
 MAX_XML = 8 * 1024 * 1024
@@ -230,7 +230,7 @@ def hwp_records(path):
     try:
         import olefile
     except ImportError:
-        raise ValueError("HWP 읽기에는 루트 requirements.txt의 olefile이 필요합니다. 또는 HWPX/PDF로 저장해 주세요.") from None
+        raise ValueError("HWP 읽기에는 requirements-office.txt의 olefile이 필요합니다. 또는 HWPX/PDF로 저장해 주세요.") from None
     with olefile.OleFileIO(str(path)) as value:
         header = value.openstream('FileHeader').read(256)
         if len(header) < 40 or not header.startswith(b'HWP Document File') or header[35] != 5:

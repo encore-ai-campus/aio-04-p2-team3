@@ -8,9 +8,10 @@ from typing import Literal
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict
+from .prompt_history import CURRENT
 
 # The model receives only fixed status codes, booleans and counts. No user text, facts or document data.
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 Action = Literal["laws", "assemble", "calculate", "explain", "finish"]
 
 
@@ -31,7 +32,7 @@ def choose_action(options: list[Action], *, law_status: Literal["none", "success
     try:
         if client is None:
             from openai import OpenAI
-            client = OpenAI(timeout=4.0, max_retries=0)
+            client = OpenAI(timeout=CURRENT["planner_timeout_s"], max_retries=0)
         result = client.responses.parse(
             model=os.getenv("M1_PLANNER_MODEL", os.getenv("OPENAI_MODEL", "gpt-6.2-sol")),
             instructions=(

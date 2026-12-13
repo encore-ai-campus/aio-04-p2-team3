@@ -41,9 +41,9 @@ from .roster_analysis import local_roster_response
 def _mark_roster_comparison(payload: dict, result: dict) -> None:
     payload["_roster_comparison_ready"] = bool((result.get("payroll") or {}).get("records"))
 
-contracts = import_module("modules.1_agent_backend.schemas.contracts")
-graph = import_module("modules.1_agent_backend.agent.graph")
-tools_mod = import_module("modules.1_agent_backend.agent.tools")
+contracts = import_module("1_agent_backend.schemas.contracts")
+graph = import_module("1_agent_backend.agent.graph")
+tools_mod = import_module("1_agent_backend.agent.tools")
 
 router = APIRouter()
 timing_logger = logging.getLogger("uvicorn.error")
@@ -217,7 +217,13 @@ def continue_analyze(session_id: str, req: contracts.ContinueAnalyzeRequest):
         payload["question"] = req.answer
         asked, turn_count = [], 0
     else:
-        payload["additional_note"] = f"{previous}\n추가 답변: {req.answer}".strip()
+        # Keep the recent dialogue within the context budget. Confirmed facts
+        # and unresolved slots remain in CaseState independently of this text.
+        note = f"{previous}\n추가 답변: {req.answer}".strip()
+        if len(note) > 4000:
+            note = note[-4000:]
+            note = note.split("\n", 1)[-1] if "\n" in note else note
+        payload["additional_note"] = note
         asked = list(session.get("asked_clarifications") or [])
         turn_count = int(session.get("clarify_turn_count") or 0) + 1
         payload["_asked_clarifications"] = asked

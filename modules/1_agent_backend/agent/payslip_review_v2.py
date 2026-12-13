@@ -47,7 +47,7 @@ def _verified_refs(state: dict[str, Any]) -> list[dict]:
 
 def review(state: dict[str, Any]) -> dict[str, Any]:
     file_id, document = next(iter(state["documents"].items()))
-    extractor = import_module("modules.3_analytics.payslip_v2.extractor")
+    extractor = import_module("3_analytics.payslip_v2.extractor")
     parsed = extractor.extract_payslip(document.model_dump())
     question = state.get("payload", {}).get("_latest_answer") or state.get("question_purpose") or ""
     summary_only = bool(re.search(r"(?:항목별|표로).{0,12}정리|정리.{0,12}(?:항목별|표로)", question)) and not bool(

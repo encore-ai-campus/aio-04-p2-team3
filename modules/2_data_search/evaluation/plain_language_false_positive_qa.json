@@ -1,0 +1,86 @@
+[
+  {
+    "id": "written-terms-wage-statement",
+    "split": "collision",
+    "question": "알바를 시작할 때 일할 조건이 적힌 문서는 이미 받았어요. 이번 달 급여명세서만 종이로 못 받았는데, 회사가 명세서를 줘야 하나요?",
+    "expect_law": "근로기준법",
+    "expect_any": ["제48조"]
+  },
+  {
+    "id": "written-terms-record-retention",
+    "split": "collision",
+    "question": "입사 때 근로계약서 사본은 받았는데 제가 잃어버려 다시 요청한 파일은 못 받았어요. 제 질문은 사본 교부가 아니라 회사가 계약서를 몇 년 보관해야 하는지예요.",
+    "expect_law": "근로기준법",
+    "expect_any": ["제42조"]
+  },
+  {
+    "id": "written-terms-annual-leave",
+    "split": "collision",
+    "question": "회사에서 일하기로 한 조건은 서면으로 받았어요. 작년에 연차를 한 번도 못 받았는데, 1년 일한 뒤 연차휴가가 며칠 생기는지 궁금해요.",
+    "expect_law": "근로기준법",
+    "expect_any": ["제60조"]
+  },
+  {
+    "id": "current-employment-interest",
+    "split": "collision",
+    "question": "아직 재직 중인데 지난달 월급이 안 들어왔어요. 월급 원금 말고 밀린 월급의 지연이자 근거가 궁금해요.",
+    "expect_law": "근로기준법",
+    "expect_any": ["제37조"]
+  },
+  {
+    "id": "current-employment-past-job",
+    "split": "collision",
+    "question": "지금도 다니는 새 회사는 월급이 정상이에요. 이전 직장에서 마지막 월급이 안 들어왔는데, 퇴직 뒤 14일 안에 정산해야 하는 근거가 있나요?",
+    "expect_law": "근로기준법",
+    "expect_any": ["제36조"]
+  },
+  {
+    "id": "current-employment-limitation",
+    "split": "collision",
+    "question": "아직 재직 중이에요. 같은 회사에서 몇 년 전 월급을 못 받은 적이 있는데 지금 청구할 수 있는지, 임금채권 소멸시효가 몇 년인지 궁금해요.",
+    "expect_law": "근로기준법",
+    "expect_any": ["제49조"]
+  },
+  {
+    "id": "short-notice-written-reasons",
+    "split": "collision",
+    "question": "회사가 오늘 처음으로 해고 사유를 말로 알려줬지만 해고 날짜는 한 달 전에 이미 예고받았어요. 해고 사유와 날짜를 서면으로 통지해야 하는 근거만 알려주세요.",
+    "expect_law": "근로기준법",
+    "expect_any": ["제27조"]
+  },
+  {
+    "id": "short-notice-temporary-shutdown",
+    "split": "collision",
+    "question": "회사가 갑자기 공장 가동을 일주일 멈춰서 내일부터 출근하지 말라고 했어요. 일주일 뒤 다시 출근하기로 했는데 그동안 휴업수당을 받을 수 있나요?",
+    "expect_law": "근로기준법",
+    "expect_any": ["제46조"]
+  },
+  {
+    "id": "short-notice-dismissal-remedy",
+    "split": "collision",
+    "question": "사장이 갑자기 해고했어요. 해고예고수당은 이미 받았고, 부당해고 자체를 다투려고 노동위원회에 구제신청하려면 어떤 근거를 보면 되나요?",
+    "expect_law": "근로기준법",
+    "expect_any": ["제28조"]
+  },
+  {
+    "id": "control-wage-statement-only",
+    "split": "control",
+    "question": "회사에서 이번 달 급여는 제날짜에 줬는데 급여명세서 파일이 아직 안 왔어요. 명세서를 주는 의무가 있나요?",
+    "expect_law": "근로기준법",
+    "expect_any": ["제48조"]
+  },
+  {
+    "id": "control-pay-after-leaving",
+    "split": "control",
+    "question": "퇴사한 뒤 보름이 넘었는데 마지막 급여가 안 들어왔어요. 회사가 언제까지 정산해야 하나요?",
+    "expect_law": "근로기준법",
+    "expect_any": ["제36조"]
+  },
+  {
+    "id": "control-written-dismissal-only",
+    "split": "control",
+    "question": "회사에서 해고 사유와 날짜를 전화로 알렸어요. 이런 내용은 서면으로 통지해야 하나요?",
+    "expect_law": "근로기준법",
+    "expect_any": ["제27조"]
+  }
+]

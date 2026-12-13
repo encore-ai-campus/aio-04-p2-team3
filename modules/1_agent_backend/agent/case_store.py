@@ -16,7 +16,7 @@ from langgraph.graph import START, StateGraph
 
 from .state import CaseState
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 IDENTIFIER = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 
@@ -40,7 +40,7 @@ def _graph(saver: SqliteSaver):
 
 class SQLiteCaseRepository:
     def __init__(self, path: Path | None = None, ttl: timedelta | None = None):
-        self.path = path or Path(os.getenv("M1_CASE_DB", ROOT / "modules" / "runtime" / "cases.sqlite3"))
+        self.path = path or Path(os.getenv("M1_CASE_DB", ROOT / "dev" / "cases.sqlite3"))
         hours = os.getenv("M1_CASE_TTL_HOURS", "24")
         try:
             configured = float(hours)

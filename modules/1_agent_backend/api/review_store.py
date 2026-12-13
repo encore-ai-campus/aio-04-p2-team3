@@ -54,7 +54,7 @@ def _file_digest(path: Path) -> str:
 
 
 def _review_dir() -> Path:
-    folder = Path(os.environ.get("M1_REVIEW_DIR", ROOT / "modules" / "runtime" / "reviews")).resolve()
+    folder = Path(os.environ.get("M1_REVIEW_DIR", ROOT / "dev" / "reviews")).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 

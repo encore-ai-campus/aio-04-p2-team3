@@ -31,7 +31,7 @@ def retrieve_workplace_skill(question: str, reference_date: str) -> dict:
     if not isinstance(question, str) or not question.strip():
         return _result("empty")
     try:
-        retrieval = importlib.import_module("modules.2_data_search.workplace_retrieval")
+        retrieval = importlib.import_module("2_data_search.workplace_retrieval")
         context = retrieval.retrieve_workplace_context(
             question, reference_date if _DATE.fullmatch(reference_date or "") else None, limit=3)
         return _result("success" if context.get("matches") else "empty", context)

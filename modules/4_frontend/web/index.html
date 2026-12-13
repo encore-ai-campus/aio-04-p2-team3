@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./styles.css?v=chat-cleanup-1">
-<script src="./app.js?v=progress-timeline-1" defer></script>
-<link rel="stylesheet" href="./chat.css?v=preview-compact-3">
-<script src="./chat.js?v=preview-compact-3" defer></script>
+<script src="./app.js?v=chat-cleanup-1" defer></script>
+<link rel="stylesheet" href="./chat.css?v=payslip-table-1">
+<script src="./chat.js?v=law-title-2" defer></script>
 <script src="./payslip_review_v2.js?v=payslip-table-1" defer></script>
 </head>
 <body>
@@ -75,14 +75,11 @@
   </div></div>
 </section>
 <dialog id="preview-panel" class="preview-panel" aria-labelledby="preview-title">
-  <div class="preview-heading"><h3 id="preview-title">첨부 문서 이미지</h3><div><button id="preview-expand" class="text-button" type="button">크게 보기</button><button id="preview-close" class="preview-close" type="button" aria-label="원문 보기 접기">접기</button></div></div>
-  <p id="preview-evidence" class="preview-evidence" hidden></p>
+  <div class="preview-heading"><h3 id="preview-title">첨부 문서 이미지</h3><div><button id="preview-prev" class="text-button" type="button">이전</button><span id="preview-page"></span><button id="preview-next" class="text-button" type="button">다음</button><button id="preview-close" class="preview-close" type="button" aria-label="원문 보기 닫기">× 닫기</button></div></div>
   <p id="preview-status" class="quiet" role="status"></p>
   <div id="preview-viewport" class="preview-viewport"><div id="preview-stage" class="preview-stage" hidden><img id="preview-image" alt="첨부 문서의 이미지"><div id="preview-marks" class="preview-marks" aria-hidden="true"></div></div></div>
-  <div class="preview-pagination" aria-label="원문 페이지 이동"><button id="preview-prev" class="text-button" type="button">이전</button><span id="preview-page"></span><button id="preview-next" class="text-button" type="button">다음</button></div>
   <p class="quiet">PDF·사진은 원본 이미지입니다. DOCX는 추출 문단·표 행으로 재구성한 이미지이며 원본 서식과 다를 수 있습니다.</p>
 </dialog>
-<dialog id="preview-expanded" aria-label="원문 크게 보기"></dialog>
 <section id="lookup" class="wrap lookup-section" aria-label="법령·판례 검색">
   <form id="lookup-form" class="lookup-form"><label for="lookup-query">검색어</label><input id="lookup-query" required placeholder="예: 연장근로수당"><label for="lookup-date">법령 기준일</label><input id="lookup-date" type="date" required><button class="secondary-button" type="submit">법령·판례 조회</button></form>
   <div id="lookup-status" role="status" aria-live="polite"></div>
@@ -90,7 +87,6 @@
 </section>
 </main>
 <aside id="side-panel" aria-label="근거와 법령" hidden>
-<div id="side-resize" role="separator" aria-label="근거 패널 너비 조절" aria-orientation="vertical" aria-valuemin="320" aria-valuemax="1000" aria-valuenow="440" tabindex="0"></div>
 <div class="side-heading"><h2 id="side-title">근거</h2><button id="side-close" type="button">닫기</button></div>
 <p id="side-question"></p><div id="side-content"></div></aside>
 </body>

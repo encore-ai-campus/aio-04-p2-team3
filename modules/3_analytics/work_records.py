@@ -35,7 +35,7 @@ def bind_worker(data, worker_id):
 def normalize(observations, sheets, *, source_format, worker_id, hourly_wage=None, file_id=None, diagnostics=()):
     """Convert internal observations without exposing source cell text or names."""
     records, issues = [], []
-    names = import_module('modules.3_analytics.office_readers').worker_names(sheets)
+    names = import_module('3_analytics.office_readers').worker_names(sheets)
     def safe_label(value):
         if value is None: return None
         for name in sorted(names,key=len,reverse=True): value=value.replace(name,'[이름]')
@@ -123,9 +123,9 @@ def parse_work_records(file_path, file_id=None, identity_key=None):
         return dict(status=status,data=data,sources=[],missing_inputs=list(missing),error=error)
     try:
         path=Path(file_path)
-        readers=import_module('modules.3_analytics.roster_readers')
-        engine=import_module('modules.3_analytics.roster_payroll')
-        dialogue=import_module('modules.3_analytics.roster_conversation')
+        readers=import_module('3_analytics.roster_readers')
+        engine=import_module('3_analytics.roster_payroll')
+        dialogue=import_module('3_analytics.roster_conversation')
         sheets=readers.read_roster(path)
         fmt=path.suffix.lower().lstrip('.')
         if fmt in ('png','jpg','jpeg'): fmt='image'

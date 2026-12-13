@@ -22,7 +22,7 @@ def read_text_document(path):
     if path.suffix.lower() == '.docx':
         return read_docx(path)
     from importlib import import_module
-    texts, methods, failures, locations, _ = import_module('modules.3_analytics.office_readers').read_office(path)
+    texts, methods, failures, locations, _ = import_module('3_analytics.office_readers').read_office(path)
     return texts, methods, failures, locations
 
 

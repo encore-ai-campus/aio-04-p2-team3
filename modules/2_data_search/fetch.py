@@ -8,12 +8,12 @@ from importlib import import_module
 from typing import Any
 from urllib.parse import quote
 
-terms = import_module("modules.2_data_search.labor_terms")
-statutes = import_module("modules.2_data_search.statutes")
-drf = import_module("modules.2_data_search.law_api")
-retrieval = import_module("modules.2_data_search.workplace_retrieval")
-article_refs = import_module("modules.2_data_search.article_references")
-scope = import_module("modules.2_data_search.scope_guard")
+terms = import_module("2_data_search.labor_terms")
+statutes = import_module("2_data_search.statutes")
+drf = import_module("2_data_search.law_api")
+retrieval = import_module("2_data_search.workplace_retrieval")
+article_refs = import_module("2_data_search.article_references")
+scope = import_module("2_data_search.scope_guard")
 
 CASE_NUMBER = re.compile(r"\b\d{2,4}[가-힣]{1,3}\d{1,8}\b")
 CASE_TARGETS = {

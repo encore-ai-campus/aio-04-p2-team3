@@ -52,7 +52,7 @@ def review(state: dict[str, Any]) -> dict[str, Any]:
     payslip = next(doc for doc in documents.values() if doc.data.get("kind") == "payslip")
     facts = contract.data.get("facts") or []
     salary, wage_label = _contract_wage(contract.data)
-    extractor = import_module("modules.3_analytics.payslip_v2.extractor")
+    extractor = import_module("3_analytics.payslip_v2.extractor")
     parsed = extractor.extract_payslip(payslip.model_dump())
     base = next((item["금액"] for item in parsed.get("지급", []) if item.get("항목") == "기본급"), None)
     period = payslip_period(parsed, payslip.data)

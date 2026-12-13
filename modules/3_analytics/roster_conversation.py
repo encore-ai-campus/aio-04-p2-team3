@@ -7,10 +7,10 @@ import hashlib
 import hmac
 import re
 
-office = import_module('modules.3_analytics.office_readers')
-engine = import_module('modules.3_analytics.roster_payroll')
+office = import_module('3_analytics.office_readers')
+engine = import_module('3_analytics.roster_payroll')
 MONEY = r'(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,4}))?'
-header_role = import_module('modules.3_analytics.roster_headers').header_role
+header_role = import_module('3_analytics.roster_headers').header_role
 
 
 def mentions(text, names):
@@ -111,7 +111,7 @@ def document_info(sheets, name):
 
 def _apply_answer(text, options, state, info):
     """Latest explicit answer wins. Unknown/ambiguous text stays a question."""
-    rules=import_module('modules.3_analytics.roster_answer_rules')
+    rules=import_module('3_analytics.roster_answer_rules')
     errors=state.setdefault('answer_errors',{})
     rules.explicit_period(text,options,errors)
     text=rules.numeric_corrections(text,errors)
@@ -173,7 +173,7 @@ def calculate(path, question, token, previous=None, answer='', manual=None, *, s
     if state.get('file_hash') and state['file_hash'] != fingerprint:
         return dict(status='error', data={}, sources=[], missing_inputs=[], error='근무표 파일이 변경되었습니다. 다시 업로드해 주세요.'), state
     if sheets is None:
-        sheets = import_module('modules.3_analytics.roster_readers').read_roster(path)
+        sheets = import_module('3_analytics.roster_readers').read_roster(path)
     names = office.worker_names(sheets)
     selected = mentions(answer or question, names)
     if manual and manual.get('worker_name'):
@@ -294,7 +294,7 @@ def calculate(path, question, token, previous=None, answer='', manual=None, *, s
             provisional_paid = True
     if result.get('data'):
         result['data']['worker_id'] = state['worker_ref']
-        import_module('modules.3_analytics.work_records').bind_worker(
+        import_module('3_analytics.work_records').bind_worker(
             result['data'].get('work_records') or {}, state['worker_ref'])
         result['data']['hourly_wage'] = options.get('hourly_wage')
         result['data']['input_basis'] = '문서 기재값과 추가 답변에 따른 조건부 예상액. 원본 대조 필요.'

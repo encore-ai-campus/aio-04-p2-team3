@@ -161,7 +161,7 @@ def _validate_file(path: Path) -> None:
     if path.stat().st_size > MAX_BYTES:
         raise DocumentInputError("20MB 이하의 파일만 지원합니다.")
     if suffix == '.hwp' and importlib.util.find_spec('olefile') is None:
-        raise DocumentInputError('HWP 읽기에는 루트 requirements.txt의 olefile 설치가 필요합니다. HWPX/PDF로 저장해 업로드할 수도 있습니다.')
+        raise DocumentInputError('HWP 읽기에는 requirements-office.txt의 olefile 설치가 필요합니다. HWPX/PDF로 저장해 업로드할 수도 있습니다.')
     if suffix != ".pdf":
         try:
             if suffix == ".docx":
@@ -1698,7 +1698,7 @@ def _run_basic_worker(request, config):
     env['PYTHONIOENCODING'] = 'utf-8'
     # A file-launched child has 3_analytics/, not the project root, on sys.path.
     # Office readers use package imports; preserve existing dependency paths too.
-    root = str(Path(__file__).resolve().parents[2])
+    root = str(Path(__file__).resolve().parents[1])
     env['PYTHONPATH'] = os.pathsep.join(filter(None, (root, env.get('PYTHONPATH', ''))))
     runtime = _basic_runtime()
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,

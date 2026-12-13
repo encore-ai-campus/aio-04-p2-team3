@@ -79,7 +79,7 @@ class Understanding(BaseModel):
 
 def masked_text(text: str) -> str:
     """Use M3's document masker before case understanding or summarization."""
-    extractor = import_module("modules.3_analytics.extract")
+    extractor = import_module("3_analytics.extract")
     return extractor._mask_pages([text or ""])[0]
 
 
@@ -186,7 +186,7 @@ def merge_facts(case: CaseState, understanding: Understanding) -> CaseState:
                 case.resolved_issues = []
             if case.pending_question and case.pending_question.slot == item.slot:
                 case.pending_question = None
-    case.summary = "쟁점: " + ", ".join(case.active_issues[:8]) if case.active_issues else ""
+    case.summary = ("쟁점: " + ", ".join(case.active_issues[-8:]))[:600] if case.active_issues else ""
     return case
 
 

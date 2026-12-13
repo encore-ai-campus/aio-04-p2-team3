@@ -83,7 +83,17 @@ def validate_response(response: dict[str, Any]) -> dict[str, Any]:
     """근거 없는 인용이 있는 문장만 제거하고 부분 결과로 표시한다."""
     for item in response.get("summary_items", []):
         refs = item.get("law_refs") or []
+        # A conclusion with no verified source must not escape validation just
+        # because the source list is empty.
         if not refs:
+            description = item.get("description", "")
+            if isinstance(description, str) and (ARTICLE_RE.search(description) or
+                                                   CASE_RE.search(description) or
+                                                   QUANTITY_RE.search(description)):
+                item["description"] = SAFE_DESCRIPTION
+                _replace_in_matched(response, item["topic_id"], SAFE_DESCRIPTION)
+                response.setdefault("missing_inputs", []).append("AI 설명의 출처·수치 확인")
+                response["status"] = "partial"
             continue
         # M1: 생성 문장에 새 금액·시간·기간이 나타나면 확인된 입력·출처와 대조한다.
         allowed_text = " ".join(str(value) for value in (
