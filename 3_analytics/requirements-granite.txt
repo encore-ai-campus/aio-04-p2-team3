@@ -1,7 +1,0 @@
-# 선택 기능 전용. 루트 공통 requirements와 별개이며 기본 분석에는 설치 불필요.
-# 2026-12-07 Windows CPU 환경에서 사용한 버전.
-# 사용하는 서버의 CPU/GPU에 맞는 PyTorch wheel을 별도 환경에 설치한다.
-transformers==5.26.0
-torch==2.15.0
-torchvision==0.29.2
-docling-core==2.109.0
