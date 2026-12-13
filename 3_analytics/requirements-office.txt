@@ -1,2 +1,0 @@
-# Optional legacy HWP 5 reader; XLSX/HWPX use the Python standard library.
-olefile==0.47

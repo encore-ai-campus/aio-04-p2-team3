@@ -1,25 +1,28 @@
+# 로컬 환경·설정·캐시 (모든 하위 폴더에 적용)
 .venv/
+.venv312/
 __pycache__/
+*.py[cod]
 .pytest_cache/
 .env
-
-# M3 OCR models (downloaded locally)
-.ocr_models/
-!3_analytics/.ocr_models/
-3_analytics/.ocr_models/*
-!3_analytics/.ocr_models/ch_PP-OCRv5_det_mobile.onnx
-!3_analytics/.ocr_models/korean_PP-OCRv5_rec_mobile.onnx
-2_data_search/.mcp-runtime/
-dev/uploads/
-dev/reviews/
-dev/sessions/
-dev/cases.sqlite3
-dev/traces/
-dev/.pytest-*/
 .uv-cache/
+
+# 앱 실행 중 저장되는 업로드·대화·검토·로그·SQLite
+/modules/runtime/
+
+# 검색 및 MCP 런타임·로컬 참고 자료
+/modules/2_data_search/.mcp-runtime/
+/modules/2_data_search/참고자료/
+
+# 한국어 OCR 모델 두 개는 배포에 포함
+.ocr_models/
+!/modules/3_analytics/.ocr_models/
+/modules/3_analytics/.ocr_models/*
+!/modules/3_analytics/.ocr_models/ch_PP-OCRv5_det_mobile.onnx
+!/modules/3_analytics/.ocr_models/korean_PP-OCRv5_rec_mobile.onnx
+
+# 로컬 개발 도구·별도 체크아웃
 .freebuff/
 .agents/
-/AIO4_Second_Project/
-
-# Bug Hunter audit artifacts
 .bug-hunter/
+/AIO4_Second_Project/

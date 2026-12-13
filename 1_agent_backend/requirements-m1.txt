@@ -1,3 +1,0 @@
-# M1 LangGraph workflow. Install alongside the repository's shared requirements.
-langgraph==1.2.25
-langgraph-checkpoint-sqlite>=3.0.1,<4
