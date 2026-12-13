@@ -5,10 +5,20 @@ __pycache__/
 
 # M3 OCR models (downloaded locally)
 .ocr_models/
+!3_analytics/.ocr_models/
+3_analytics/.ocr_models/*
+!3_analytics/.ocr_models/ch_PP-OCRv5_det_mobile.onnx
+!3_analytics/.ocr_models/korean_PP-OCRv5_rec_mobile.onnx
 2_data_search/.mcp-runtime/
 dev/uploads/
 dev/reviews/
 dev/sessions/
+dev/cases.sqlite3
+dev/traces/
+dev/.pytest-*/
+.uv-cache/
+.freebuff/
+.agents/
 /AIO4_Second_Project/
 
 # Bug Hunter audit artifacts
