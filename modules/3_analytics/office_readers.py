@@ -70,8 +70,6 @@ def read_workbook(path):
     result, count = [], 0
     with archive(path) as value:
         workbook = xml(value, 'xl/workbook.xml')
-        if workbook.find(S+'workbookProtection') is not None:
-            raise ValueError("보호를 해제한 엑셀을 사용하세요.")
         if any(n.startswith('xl/externalLinks/') for n in value.namelist()):
             raise ValueError("외부 연결이 없는 엑셀을 사용하세요.")
         rels = {n.get('Id'): n for n in xml(value, 'xl/_rels/workbook.xml.rels')}
@@ -94,8 +92,6 @@ def read_workbook(path):
             if not part.startswith('xl/worksheets/'):
                 raise ValueError("엑셀 시트 경로를 확인하세요.")
             tree = xml(value, part)
-            if tree.find(S+'sheetProtection') is not None:
-                raise ValueError("보호된 시트는 지원하지 않습니다.")
             rows = []
             for row in tree.findall('./'+S+'sheetData/'+S+'row'):
                 cells = {}
