@@ -7,10 +7,11 @@ from typing import Any
 
 
 def eligible(state: dict[str, Any]) -> bool:
-    if "계약서와 급여명세서 대조" not in state.get("payload", {}).get("question", ""):
+    question = state.get("payload", {}).get("question", "")
+    if not re.search(r"비교|대조|분석", question):
         return False
-    kinds = {doc.data.get("kind") for doc in (state.get("documents") or {}).values()}
-    return {"contract", "payslip"} <= kinds
+    documents = state.get("documents") or {}
+    return 2 <= len(documents) <= 3
 
 
 def _amount(value: Any) -> int | None:
@@ -47,6 +48,9 @@ def payslip_period(parsed: dict[str, Any], data: dict[str, Any]) -> str:
 
 
 def review(state: dict[str, Any]) -> dict[str, Any]:
+    if (state.get("payload") and "계약서와 급여명세서 대조" not in state["payload"].get("question", "")
+            or len(state["documents"]) != 2):
+        return _review_documents(state)
     documents = state["documents"]
     contract = next(doc for doc in documents.values() if doc.data.get("kind") == "contract")
     payslip = next(doc for doc in documents.values() if doc.data.get("kind") == "payslip")
@@ -86,4 +90,70 @@ def review(state: dict[str, Any]) -> dict[str, Any]:
     response = dict(state["response"])
     response.update(status=status, headline=headline, answer=f"{headline} {detail}",
                     summary=[detail], missing_inputs=[], matched_issues=[])
+    return response
+
+
+def _review_documents(state: dict[str, Any]) -> dict[str, Any]:
+    documents = list(state["documents"].values())
+    labels = {"contract": "근로계약서", "payslip": "임금명세서", "unknown": "기타 문서"}
+    fields = {"contract_period": "계약 기간", "work_hours": "근로시간",
+              "break_time": "휴게시간", "hourly_wage": "시급",
+              "monthly_salary": "월 기본급", "base_salary": "월 기본급",
+              "workplace": "근무 장소", "working_days": "근무 요일"}
+    values: dict[str, list[tuple[str, str]]] = {}
+    rows = []
+    for index, doc in enumerate(documents, 1):
+        kind = doc.data.get("kind")
+        label = f"{'근무표' if kind == 'unknown' and doc.data.get('source_format') == 'xlsx' else labels.get(kind, '기타 문서')} {index}"
+        found = False
+        for fact in doc.data.get("facts") or []:
+            field = fact.get("field")
+            if field in fields and fact.get("value"):
+                values.setdefault(fields[field], []).append((label, str(fact["value"])))
+                found = True
+        if doc.data.get("kind") == "payslip":
+            parsed = import_module("3_analytics.payslip_v2.extractor").extract_payslip(doc.model_dump())
+            for item in parsed.get("지급") or []:
+                if item.get("항목") == "기본급" and item.get("금액") is not None:
+                    values.setdefault("월 기본급", []).append((label, f"{item['금액']:,}원"))
+                    found = True
+            period = (parsed.get("기본정보") or {}).get("귀속연월")
+            if period:
+                values.setdefault("귀속연월", []).append((label, str(period)))
+                found = True
+            text = "\n".join(doc.data.get("masked_pages") or [])
+            if not found:
+                base = re.search(r"기본급\s*\n?\s*([\d,]+)", text)
+                period = re.search(r"귀속연월\s*\n?\s*(20\d{2})\s*년\s*(\d{1,2})\s*월", text)
+                if base:
+                    values.setdefault("월 기본급", []).append((label, f"{int(base[1].replace(',', '')):,}원"))
+                    found = True
+                if period:
+                    values.setdefault("귀속연월", []).append((label, f"{period[1]}-{int(period[2]):02d}"))
+                    found = True
+        if not found:
+            rows.append(f"[확인 필요] {label}: 비교할 항목을 자동 추출하지 못했습니다. 원본을 확인해 주세요.")
+        if getattr(doc, "status", None) == "error":
+            rows.append(f"[확인 필요] {label}: 일부 내용을 읽지 못했습니다. 원본을 확인해 주세요.")
+    compared = differences = 0
+    for field, entries in values.items():
+        detail = ", ".join(f"{label} {value}" for label, value in entries)
+        if len(entries) < 2:
+            rows.append(f"[확인 필요] {field}: {detail}. 다른 문서의 같은 항목은 확인되지 않았습니다.")
+            continue
+        compared += 1
+        normalized = {re.sub(r"[\s,원]", "", value) for _, value in entries}
+        status = "일치" if len(normalized) == 1 else "차이 있음"
+        differences += status == "차이 있음"
+        rows.append(f"[{status}] {field}: {detail}")
+    if not values:
+        rows.append("[확인 필요] 비교 항목: 문서에서 공통으로 확인할 항목을 추출하지 못했습니다.")
+    if len(documents) < len(state.get("payload", {}).get("file_ids") or []):
+        rows.append("[확인 필요] 첨부 문서: 일부 파일의 판독 결과가 없어 비교에서 제외됐습니다.")
+    conclusion = (f"공통 항목 {compared}개 중 {differences}개에서 기재 내용이 다릅니다."
+                  if compared else "문서 간 같은 항목을 확인하지 못해 일치 여부를 판단할 수 없습니다.")
+    response = dict(state["response"])
+    response.update(status="partial" if differences or not compared else "completed",
+                    headline=conclusion, answer=conclusion, summary=rows,
+                    overall_assessment="needs_review")
     return response
