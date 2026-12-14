@@ -25,6 +25,30 @@ def _rows(data: dict[str, Any]) -> list[list[str]]:
             cells = [part.strip() for part in re.split(r"\s*[|│｜\t]\s*|\s{2,}", line) if part.strip()]
             if cells:
                 rows.append(cells)
+    # PDF text extraction often emits each table cell on its own line. Rejoin
+    # name/amount pairs only within the payment and deduction sections.
+    section = None
+    joined = []
+    index = 0
+    while index < len(rows):
+        cells = rows[index]
+        if len(cells) == 1:
+            label = cells[0]
+            if re.match(r"\d+\.\s*지급 내역", label):
+                section = "지급"
+            elif re.match(r"\d+\.\s*공제 내역", label):
+                section = "공제"
+            elif re.match(r"\d+\.\s*", label):
+                section = None
+            if (section and index + 1 < len(rows) and len(rows[index + 1]) == 1
+                    and _amount(rows[index + 1][0]) is not None
+                    and not label.startswith(("지급 항목", "공제 항목", "금액", "비고", "산출 방법"))):
+                joined.append([label, rows[index + 1][0]])
+                index += 2
+                continue
+        joined.append(cells)
+        index += 1
+    rows = joined
     if any(len(row) >= 4 for row in rows):
         return rows
     for page_index, location in enumerate(data.get("source_locations") or []):
@@ -67,7 +91,10 @@ def _parse(rows: list[list[str]], alternate: bool) -> tuple[list[dict], list[dic
         name = name.strip()
         if amount is None or not name or name in {"금액", "지급", "공제"}:
             return
-        for key, aliases in TOTALS.items():
+        # A net-pay label may include "지급 합계 − 공제 합계" as an explanation.
+        # Match that label before the embedded gross/deduction total names.
+        for key in ("실지급액", "공제액계", "지급액계"):
+            aliases = TOTALS[key]
             if any(alias in name.replace(" ", "") for alias in aliases):
                 totals[key] = amount
                 return
@@ -130,13 +157,19 @@ def extract_payslip(document: dict[str, Any]) -> dict[str, Any]:
     text = "\n".join(str(page) for page in data.get("masked_pages") or [])
     formulas = []
     for label in ("연장근로수당", "야간근로수당", "휴일근로수당"):
+        # The calculation note can be a separate PDF cell after the amount.
         match = re.search(r"([^\n]*" + label + r"[^\n]*(?:[×xX*]|곱)[^\n]*)", text)
+        if not match:
+            match = re.search(re.escape(label) + r"\s*\n\s*[\d,]+\s*\n\s*([^\n]*(?:[×xX*]|곱)[^\n]*)", text)
         if not match:
             continue
         expression = match[1]
-        numbers = re.findall(r"\d[\d,]*(?:\.\d+)?", expression)
-        rate = int(numbers[0].replace(",", "")) if numbers else None
-        multiplier = Decimal(numbers[1]) if len(numbers) > 1 else None
+        rate_match = re.search(r"([\d,]+)\s*원", expression)
+        factors = re.findall(r"[×xX*]\s*(\d+(?:\.\d+)?)", expression)
+        multiplier_value = next((factor for factor in reversed(factors) if "." in factor), None)
+        first_factor = re.search(r"([\d,]+)\s*[×xX*]", expression)
+        rate = int((rate_match or first_factor)[1].replace(",", "")) if rate_match or first_factor else None
+        multiplier = Decimal(multiplier_value) if multiplier_value else None
         hours_match = re.search(r"(\d+(?:\.\d+)?)\s*시간", expression)
         hours = Decimal(hours_match[1]) if hours_match else None
         item = {"항목": label, "식": expression, "통상시급": rate,
@@ -146,8 +179,10 @@ def extract_payslip(document: dict[str, Any]) -> dict[str, Any]:
         if hours is None and amount is not None and rate and multiplier:
             item["역산근로시간"] = float(Decimal(amount) / (Decimal(rate) * multiplier))
         formulas.append(item)
-    date_match = re.search(r"지급일\s*[:：]?\s*(20\d{2})[-./년]\s*(\d{1,2})[-./월]\s*(\d{1,2})", text)
+    date_match = re.search(r"지급일(?:자)?\s*[:：]?\s*(20\d{2})[-./년]\s*(\d{1,2})[-./월]\s*(\d{1,2})", text)
     period_match = re.search(r"귀속(?:연월|월)\s*[:：]?\s*(20\d{2})[-./년]\s*(\d{1,2})", text)
+    if not period_match:
+        period_match = re.search(r"(20\d{2})\s*년\s*(\d{1,2})\s*월분\s*(?:급여|임금)명세서", text)
     info = {"성명": None, "사번": None,
             "지급일": f"{date_match[1]}-{int(date_match[2]):02d}-{int(date_match[3]):02d}" if date_match else None,
             "귀속연월": f"{period_match[1]}-{int(period_match[2]):02d}" if period_match else None}

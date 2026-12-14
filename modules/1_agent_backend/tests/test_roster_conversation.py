@@ -33,6 +33,33 @@ def fixture_file(path, rate=True):
         ['가상나', '2026-12-14', '09:00', '21:00', '12:00-13:00']])
 
 
+def test_duration_only_break_asks_for_interval_instead_of_worker(setup, tmp_path):
+    path = tmp_path/'duration.xlsx'
+    workbook(path, [['이름', '날짜', '출근', '퇴근', '휴게', '시급'],
+                    ['가상가', '2026-11-02', '09:00', '18:00', '60분', 12000]])
+    uploaded = setup.post('/v1/files', files={'file': ('duration.xlsx', path.read_bytes())}).json()
+    result = setup.post('/v1/analyze', json=dict(question='이 근무표 항목 확인해줘',
+        reference_date='2026-12-14', file_ids=[uploaded['file_id']],
+        file_access_tokens={uploaded['file_id']: uploaded['access_token']})).json()
+    assert result['status'] == 'needs_input'
+    assert '휴게 시작·종료 시각' in result['missing_inputs'][0]
+    assert '이름을 한 명' not in result['answer']
+
+
+def test_summary_sheet_dates_do_not_block_roster_calculation(tmp_path):
+    path = tmp_path/'summary.xlsx'
+    workbook(path, [['이름', '날짜', '출근', '퇴근', '휴게'],
+                    ['가상가', '2026-11-02', '09:00', '18:00', '12:00-13:00']])
+    reader = import_module('3_analytics.roster_readers')
+    sheets = reader.read_roster(path)
+    sheets.append({'part': 'summary', 'rows': [{'row': 1, 'cells': {
+        1: {'value': '11/06 4h', 'formula': False}}}]})
+    payroll = import_module('3_analytics.roster_payroll')
+    records, issues = payroll._records(sheets, '가상가', payroll.Options(worker_name='가상가'))
+    assert len(records) == 1
+    assert not issues
+
+
 def start(client, tmp_path, question='가상가의 임금을 계산해줘', rate=True, stream=False):
     path = tmp_path/'test.xlsx'
     fixture_file(path, rate)

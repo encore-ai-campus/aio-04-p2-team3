@@ -35,6 +35,49 @@ def test_two_column_totals_and_zero_values():
     assert round(data["산출식"][0]["역산근로시간"]) == 6
 
 
+def test_pdf_cells_on_separate_lines():
+    source = {"kind": "payslip", "masked_pages": ["""2026년 11월분 급여명세서
+지급일자
+2026-12-10
+2. 지급 내역 및 산출근거
+지급 항목
+금액(원)
+산출 방법 및 비고
+기본급
+2,508,000
+209시간 × 12,000원
+연장근로수당
+144,000
+8시간 × 12,000원 × 1.5
+야간근로수당
+0
+미반영
+식대 (비과세)
+200,000
+월 정액 지급
+지급 합계
+2,852,000
+3. 공제 내역
+공제 항목
+금액(원)
+4대보험 및 소득세 합계
+295,400
+공제 합계
+295,400
+실수령액 (지급 합계 − 공제 합계)
+2,556,600 원"""]}
+    data = extractor.extract_payslip(source)
+    assert data["추출신뢰도"] == "high"
+    assert [item["금액"] for item in data["지급"]] == [2508000, 144000, 0, 200000]
+    assert [item["금액"] for item in data["공제"]] == [295400]
+    assert (data["지급액계"], data["공제액계"], data["실지급액"]) == (2852000, 295400, 2556600)
+    assert data["기본정보"]["지급일"] == "2026-12-10"
+    assert data["기본정보"]["귀속연월"] == "2026-11"
+    assert data["산출식"][0]["근로시간"] == 8
+    assert data["산출식"][0]["통상시급"] == 12000
+    assert data["산출식"][0]["배율"] == 1.5
+
+
 def test_deterministic_checks():
     data = extractor.extract_payslip(sample())
     rows = checks.run_checks(data)

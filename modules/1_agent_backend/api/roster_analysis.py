@@ -361,7 +361,27 @@ def _schedule_names(sheets):
             continue
         options = engine.Options.model_validate({'worker_name': name, 'overnight_confirmed': True})
         records, _ = engine._records(sheets, name, options)
-        if records:
+        # A recognizable table can still contain an unsupported break value.
+        # Keep its worker selectable so the user sees the actual input problem.
+        has_dated_row = False
+        for sheet in sheets:
+            if sheet.get('notes_only'):
+                continue
+            for index, header in enumerate(sheet['rows']):
+                name_col = next((col for col, cell in header['cells'].items()
+                                 if office.header_role(cell.get('value')) == 'name'), None)
+                if name_col is None:
+                    continue
+                has_dated_row = any(
+                    str(row['cells'].get(name_col, {}).get('value', '')).strip() == name
+                    and any(re.fullmatch(r'20\d{2}-\d{2}-\d{2}', str(cell.get('value', '')).strip())
+                            for cell in row['cells'].values())
+                    for row in sheet['rows'][index + 1:])
+                if has_dated_row:
+                    break
+            if has_dated_row:
+                break
+        if records or has_dated_row:
             names.append(name)
     return names
 
@@ -467,7 +487,14 @@ def _respond_schedule(payload, answer, sheets, file_id, path, token, previous_st
             choices = []
         else:
             headline = f"{sufficiency['name']} 님의 근무표에서 근무시간을 읽지 못했습니다."
-            question_text = '출퇴근 시각과 휴게시간이 보이는 근무표를 다시 올려주실 수 있나요?'
+            duration_break = any(
+                re.fullmatch(r'\s*\d+\s*분\s*', str(cell.get('value', '')))
+                for sheet in sheets for row in sheet['rows'] for cell in row['cells'].values())
+            question_text = ('휴게시간이 60분처럼 길이로만 적혀 있습니다. 휴게 시작·종료 시각'
+                             '(예: 12:00-13:00)을 각 근무일에 적은 원본을 올려주세요. '
+                             '야간근로와 겹치는지 확인해야 수당을 계산할 수 있습니다.'
+                             if duration_break else
+                             '출퇴근 시각과 휴게시간이 보이는 근무표를 다시 올려주실 수 있나요?')
             options = []
             choices = []
         state = {**previous_state, 'schedule_flow': True, 'pending': [missing]}
@@ -611,6 +638,10 @@ def _respond_schedule(payload, answer, sheets, file_id, path, token, previous_st
 
 
 def local_roster_response(payload, answer='', mode='answer'):
+    if not answer and not payload.get('_roster_state'):
+        combined = import_module('1_agent_backend.api.night_document_analysis').analyze(payload)
+        if combined is not None:
+            return combined
     files = [(file_id, authorized_file(file_id, (payload.get('file_access_tokens') or {}).get(file_id)))
              for file_id in payload.get('file_ids', [])]
     readers = import_module('3_analytics.roster_readers')
