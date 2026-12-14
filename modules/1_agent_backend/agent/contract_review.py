@@ -103,7 +103,12 @@ def evaluate(documents: dict[str, Any], reference_date: str = "") -> dict[str, A
         elif salary < threshold:
             add("확인 필요", "임금", "정기 수당의 최저임금 산입 여부를 확인해야 합니다.", "wage_amount")
     elif salary is None:
-        add("확인 필요", "임금", "월 임금 또는 시급을 확정하지 못해 최저임금 비교가 필요합니다.", "wage_amount")
+        hourly = next((_money(fact.get("value")) for fact in facts
+                       if fact.get("field") == "hourly_wage" and _money(fact.get("value")) is not None), None)
+        if hourly is not None:
+            add("확인 필요", "임금", f"시급 {hourly:,}원을 확인했습니다. 적용 연도의 시간급 최저임금과 비교해야 합니다.", "wage_amount")
+        else:
+            add("확인 필요", "임금", "월 임금 또는 시급을 확정하지 못해 최저임금 비교가 필요합니다.", "wage_amount")
     else:
         add("확인 필요", "최저임금", "근로개시일 연도의 기준 금액을 확인해야 합니다.")
     if re.search(r"(?:토.{0,8}일|토요일.{0,8}일요일).{0,15}주휴일|주휴일.{0,15}(?:토.{0,8}일|토요일.{0,8}일요일)", text):

@@ -200,6 +200,21 @@ def test_small_workplace_and_2026_rate():
                    for row in checks.run_checks(data, "5인 미만"))
 
 
+def test_pdf_cells_on_separate_lines_are_paired():
+    document = {"kind": "payslip", "masked_pages": ["\n".join([
+        "임 금 명 세 서", "지급 항목", "지급액(원)", "공제 항목", "공제액(원)",
+        "기본급", "1,765,280", "국민연금", "83,850", "건강보험", "63,460",
+        "장기요양보험", "8,330", "고용보험", "15,880", "소득세", "0",
+        "지방소득세", "0", "지급 합계", "1,765,280", "공제 합계", "171,520",
+        "실수령액", "1,593,760 원",
+    ])]}
+    result = extractor.extract_payslip(document)
+    assert result["지급"] == [{"항목": "기본급", "금액": 1765280, "비과세": False}]
+    assert len(result["공제"]) == 6
+    assert result["실지급액"] == 1593760
+    assert result["추출신뢰도"] == "high"
+
+
 def test_graph_payslip_only_and_flag_off(monkeypatch, tmp_path):
     graph = import_module("1_agent_backend.agent.graph")
     document = contracts.ToolResponse(status="success", data=sample())

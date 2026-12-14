@@ -29,12 +29,20 @@ def _contract_wage(data: dict[str, Any]) -> tuple[int | None, str]:
     match = re.search(r"월\s*\(\s*일\s*[,，]\s*시간\s*\)\s*급\s*[:：]?\s*(\d[\d,]*)\s*원", text)
     if match:
         return _amount(match.group(1)), "월(일, 시간)급(단위 선택 미확인)"
+    for fact in data.get("facts") or []:
+        if fact.get("field") == "hourly_wage":
+            amount = _amount(fact.get("value"))
+            if amount is not None:
+                return amount, "시급"
+    match = re.search(r"시급\s*[:：]?\s*(\d[\d,]*)\s*원", text)
+    if match:
+        return _amount(match.group(1)), "시급"
     return None, ""
 
 
 def _contract_start(data: dict[str, Any]) -> str:
     text = "\n".join(data.get("masked_pages") or [])
-    match = re.search(r"(?:근로계약기간|근로개시일)[^\n]{0,24}?(20\d{2})\s*년\s*(\d{1,2})\s*월", text)
+    match = re.search(r"(?:근로계약기간|계약기간|근로개시일)[^\n]{0,40}?(20\d{2})\s*년\s*(\d{1,2})\s*월", text)
     return f"{match.group(1)}-{int(match.group(2)):02d}" if match else ""
 
 
@@ -48,8 +56,7 @@ def payslip_period(parsed: dict[str, Any], data: dict[str, Any]) -> str:
 
 
 def review(state: dict[str, Any]) -> dict[str, Any]:
-    if (state.get("payload") and "계약서와 급여명세서 대조" not in state["payload"].get("question", "")
-            or len(state["documents"]) != 2):
+    if len(state["documents"]) != 2 or {doc.data.get("kind") for doc in state["documents"].values()} != {"contract", "payslip"}:
         return _review_documents(state)
     documents = state["documents"]
     contract = next(doc for doc in documents.values() if doc.data.get("kind") == "contract")
@@ -73,6 +80,11 @@ def review(state: dict[str, Any]) -> dict[str, Any]:
         detail = (f"계약서 {wage_label} {salary:,}원, 급여명세서 기본급 {base:,}원입니다. "
                   f"계약서 근로개시 {contract_start or contract_period}, 명세서 귀속연월 {period}입니다. "
                   "같은 근로자·적용 기간의 자료인지 확인해 주세요.")
+        status = "partial"
+    elif wage_label == "시급":
+        headline = "계약서의 시급과 급여명세서의 월 기본급을 확인했습니다."
+        detail = (f"계약서 시급 {salary:,}원, 급여명세서 기본급 {base:,}원입니다. "
+                  "단위가 달라 해당 월의 유급 근로시간을 확인한 뒤 환산해야 금액을 대조할 수 있습니다.")
         status = "partial"
     elif wage_label != "월 기본급":
         headline = "두 문서의 임금 금액을 찾았지만 임금 단위를 확인해야 합니다."

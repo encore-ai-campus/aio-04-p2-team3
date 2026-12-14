@@ -227,7 +227,8 @@ def _search_law_articles(issue, reference_date, categories, limit, *, include_ca
     except drf.LawAPIError as error:
         plan_data["issue_links"] = issue_links.build_issue_links(issue, categories, citations, document_clauses,
                                                                  matches, [], plan)
-        return drf.response("error", data=plan_data, error=str(error))
+        return _remote_fallback(issue, categories, citations, document_clauses, matches,
+                                topics, plan, explicit, as_of, limit, plan_data, str(error))
     if use_plain_language and not citations and not document_clauses:
         preferred = plain_language.preferred_articles(issue)
         if preferred:
@@ -237,7 +238,43 @@ def _search_law_articles(issue, reference_date, categories, limit, *, include_ca
     if include_cases:
         issue_links.attach_cases(api, groups, reference_date)
     data = {"articles": articles, "term_mappings": mappings, "issue_links": groups, **plan_data}
-    return api.result(articles, data, sources)
+    direct = api.result(articles, data, sources)
+    if direct["status"] == "error":
+        return _remote_fallback(issue, categories, citations, document_clauses, matches,
+                                topics, plan, explicit, as_of, limit, plan_data, direct.get("error"))
+    return direct
+
+
+def _remote_fallback(issue, categories, citations, document_clauses, matches,
+                     topics, plan, explicit, as_of, limit, plan_data, direct_error):
+    """Use public MCP only for locally selected law/article pairs."""
+    from . import remote_law_mcp
+
+    candidates = list(explicit)
+    for topic in topics:
+        candidates.extend((topic.law, statutes.article_label(key)) for key in terms.topic_articles(topic))
+    for match in matches:
+        candidates.extend((target["law"], target["article"]) for target in match["law_targets"])
+    if plan:
+        candidates.extend((target["law"], target["article"])
+                          for calculation in plan["calculations"]
+                          for target in calculation["law_targets"])
+    candidates = list(dict.fromkeys(candidates))
+    if not candidates:
+        return drf.response("error", data=plan_data, error=direct_error)
+    try:
+        articles = remote_law_mcp.fetch_articles(candidates, as_of, limit)
+    except (OSError, ValueError, TypeError, remote_law_mcp.httpx.HTTPError):
+        articles = []
+    if not articles:
+        return drf.response("error", data=plan_data,
+                            error="법령 직접 조회와 원격 MCP 조회에 실패했습니다.")
+    sources = [statutes.ArticleSource.model_validate(article).model_dump() for article in articles]
+    groups = issue_links.build_issue_links(issue, categories, citations, document_clauses,
+                                           matches, sources, plan)
+    return drf.response("success", data={**plan_data, "articles": articles, "term_mappings": [],
+                        "issue_links": groups, "provider": "remote_korean_law_mcp"},
+                        sources=sources)
 
 
 def _prioritize_plain_language(api, as_of, articles, preferred, limit):
