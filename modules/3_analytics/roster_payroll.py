@@ -158,6 +158,9 @@ def _records(sheets, name, options, observations=None):
     records, issues = [], []
     for sheet in sheets:
         if sheet.get('notes_only'): continue
+        if not any(header_role(cell.get('value')) == 'name' for row in sheet['rows']
+                   for cell in row['cells'].values()):
+            continue
         values = [str(c['value']) for row in sheet['rows'] for c in row['cells'].values() if not c.get('formula')]
         years = set(re.findall(r'(?<!\d)(\d{4})\s*년', '\n'.join(values)))
         year = next(iter(years)) if len(years) == 1 else sheet.get('year')
