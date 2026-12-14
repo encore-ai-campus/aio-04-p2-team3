@@ -248,7 +248,9 @@ def _search_law_articles(issue, reference_date, categories, limit, *, include_ca
 def _remote_fallback(issue, categories, citations, document_clauses, matches,
                      topics, plan, explicit, as_of, limit, plan_data, direct_error):
     """Use public MCP only for locally selected law/article pairs."""
-    from . import remote_law_mcp
+    # M1 loads this file as a standalone module (m2_search), so relative
+    # imports fail precisely when the direct API rejects a request.
+    remote_law_mcp = import_module("modules.2_data_search.remote_law_mcp")
 
     candidates = list(explicit)
     for topic in topics:
