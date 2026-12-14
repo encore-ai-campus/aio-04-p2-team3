@@ -39,3 +39,24 @@ def test_standard_contract_wage_is_found_but_period_mismatch_blocks_comparison(m
     assert "임금 금액은 있지만 적용 기간이 달라" in result["headline"]
     assert "200,000원" in result["answer"] and "2,750,000원" in result["answer"]
     assert "2026-07" in result["answer"] and "2025-07" in result["answer"]
+
+
+def test_hourly_contract_reports_both_amounts_without_direct_comparison(monkeypatch):
+    extractor = import_module("3_analytics.payslip_v2.extractor")
+    monkeypatch.setattr(extractor, "extract_payslip", lambda data: {
+        "지급": [{"항목": "기본급", "금액": 1765280}],
+        "기본정보": {"귀속연월": "2026-11"},
+    })
+    state = {"payload": {"question": "계약서와 급여명세서 대조: 이게 임금명세서입니다"},
+             "documents": {
+                 "contract": SimpleNamespace(data={"kind": "contract", "facts": [
+                     {"field": "hourly_wage", "value": "10030"}],
+                     "masked_pages": ["계약기간 2026년 3월 2일 ~ 2027년 3월 1일"]}),
+                 "payslip": SimpleNamespace(data={"kind": "payslip"}, model_dump=lambda: {})},
+             "response": {}}
+    result = comparison.review(state)
+    assert "시급 10,030원" in result["answer"]
+    assert "기본급 1,765,280원" in result["answer"]
+    assert "유급 근로시간" in result["answer"]
+    state["payload"]["question"] = "이 근로계약서와 임금명세서의 항목을 비교 분석해줘"
+    assert "시급 10,030원" in comparison.review(state)["answer"]

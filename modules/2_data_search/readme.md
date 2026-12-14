@@ -2,6 +2,12 @@
 
 ## 법제처 OC 설정
 
+배포 환경에서 직접 법제처 API가 거부되면 M2는 공개 Korean Law MCP 서버로
+검증 가능한 조문 후보(법령명·조문번호·기준일)만 보내 재조회합니다. 상담 원문과
+첨부 문서는 보내지 않습니다. 응답에서 법령명, 조문, 시행일을 확인할 수 없으면
+근거로 채택하지 않고 조회 실패를 반환합니다. 이 경로는 공개 서버의 공용
+호출 한도와 가용성에 영향을 받습니다. `M2_REMOTE_LAW_MCP=off`로 끌 수 있습니다.
+
 1. [국가법령정보 공동활용](https://open.law.go.kr/)에서 OPEN API 활용을 신청합니다. 마이페이지의 [API인증키 관리](https://open.law.go.kr/LSO/usr/usrOcInfoMod.do)에 표시된 OC를 확인합니다.
 2. 저장소 루트에서 `Copy-Item 2_data_search/.env.example 2_data_search/.env`를 실행하거나 `2_data_search/.env`를 편집합니다.
 3. 파일을 UTF-8로 저장하고 아래 예시 값을 본인 OC로 교체합니다. 실행 장비의 호출 IP 또는 도메인이 등록되어 있어야 합니다. `.env`는 Git에서 제외됩니다.

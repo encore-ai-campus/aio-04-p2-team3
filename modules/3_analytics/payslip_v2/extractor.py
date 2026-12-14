@@ -34,15 +34,16 @@ def _rows(data: dict[str, Any]) -> list[list[str]]:
         cells = rows[index]
         if len(cells) == 1:
             label = cells[0]
-            if re.match(r"\d+\.\s*지급 내역", label):
+            if re.match(r"\d+\.\s*지급 내역", label) or label in {"지급 항목", "임금항목"}:
                 section = "지급"
             elif re.match(r"\d+\.\s*공제 내역", label):
                 section = "공제"
-            elif re.match(r"\d+\.\s*", label):
+            elif re.match(r"\d+\.\s*", label) or label in {"지급 합계", "지급액계", "총지급액", "실지급액", "실수령액", "계산방법"}:
                 section = None
-            if (section and index + 1 < len(rows) and len(rows[index + 1]) == 1
+            total_label = label.replace(" ", "") in {alias for names in TOTALS.values() for alias in names}
+            if ((section or total_label) and index + 1 < len(rows) and len(rows[index + 1]) == 1
                     and _amount(rows[index + 1][0]) is not None
-                    and not label.startswith(("지급 항목", "공제 항목", "금액", "비고", "산출 방법"))):
+                    and not label.startswith(("지급 항목", "공제 항목", "지급액", "공제액", "금액", "비고", "산출 방법"))):
                 joined.append([label, rows[index + 1][0]])
                 index += 2
                 continue
