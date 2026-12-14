@@ -2,6 +2,8 @@
 
 > 근로계약서·급여명세서·근무표와 질문을 바탕으로 근로조건, 관련 법령과 조건부 예상 임금을 확인하는 AI 서비스
 
+> **처음 실행하시나요?** [11. 로컬 실행 방법](#11-로컬-실행-방법)에서 설치·설정·실행을 확인하세요. 서비스는 [Render 배포 주소](https://aio4-second-project.onrender.com/ui/)에서 바로 이용할 수 있습니다.
+
 ## 1. 프로젝트 소개
 
 **근로기준법.zip**은 질문과 문서를 함께 살펴보고, 확인한 사실·관련 법령·추가로 필요한 조건을 정리하는 서비스입니다. 사용자는 대화창에서 질문하고 문서를 첨부한 뒤 답변과 연결된 근거를 확인할 수 있습니다.
@@ -14,7 +16,15 @@
 
 결과는 법률 자문을 대신하지 않습니다. 계약 명칭만으로 근로자성이나 법 적용 여부를 단정하지 않습니다.
 
-## 2. 주요 기능
+## 2. 구성원 역할 분담
+
+| 구성원 | 담당 | 주요 역할 |
+|---|---|---|
+| 김바로 | M1 | Agent, FastAPI, 공통 데이터 계약, 모듈 연동 |
+| 김지훈 | M2 | 법령·조문·판례 검색 및 공식 데이터 조회 |
+| 임이레 | M3, M4 | 문서 추출, 개인정보 마스킹, 계산 모듈, 웹 화면, 대화 인터페이스, API 연동|
+
+## 3. 주요 기능
 
 ### 1) AI 근로조건 상담
 
@@ -32,22 +42,15 @@ M2 검색 모듈을 통해 관련 법령·판례를 조회합니다. **법령 �
 
 문서와 추가 답변에서 계산 조건을 확인하고, 지원하는 경로에 따라 예상 금액·산식·가정을 제공합니다. 개인별 근무표 계산은 대상자의 근무 기록을 읽고 시급·휴게시간 등 부족한 조건을 추가 확인합니다. OCR로 읽은 기록은 판독 확인이 필요합니다.
 
-## 3. 서비스 이용 흐름
+## 4. 서비스 이용 흐름
 
-```mermaid
-flowchart TD
-    A[질문 입력·선택적 문서 첨부] --> B[질문·문서 내용 확인]
-    B --> C[관련 법령·판례 조회]
-    C --> D{추가 확인 필요}
-    D -->|필요| E[추가 질문·조건 확인]
-    E --> B
-    D -->|결과 제공 가능| F[답변·조건부 계산 결과]
-    F --> G[문서 근거·법령 출처 확인]
-```
+![서비스 이용 흐름](docs/assets/service-flow.gif)
 
 문서 첨부 시 추출·마스킹 단계를 거칩니다. 일반 문서 분석과 개인별 근무표 계산은 각각의 확인 절차를 사용합니다.
 
-## 4. 화면별 구현 내용
+추가 조건이 필요하면 질문에 답한 뒤 다시 분석합니다. 이미지에서는 선 겹침을 피하기 위해 재분석 경로를 별도 갈래로 표시했습니다.
+
+## 5. 화면별 구현 내용
 
 | 화면·영역 | 구현 내용 |
 |---|---|
@@ -58,7 +61,7 @@ flowchart TD
 | 법령 패널 | 관련 법령, 출처, 공식 원문 링크 |
 | 계산 결과 | 예상 금액, 상세 산식, 적용 조건 |
 
-## 5. 시스템 구성
+## 6. 시스템 구성
 
 ```text
 사용자 브라우저
@@ -91,7 +94,7 @@ FastAPI 통합 서버 — modules/app.py
 | 문서·이미지 | python-docx, olefile, python-calamine, Pillow, OpenCV |
 | 정밀 분석 | 로컬 Granite, Transformers, CPU PyTorch |
 
-## 6. 주요 API
+## 7. 주요 API
 
 | 메서드 | 경로 | 기능 |
 |---|---|---|
@@ -110,7 +113,7 @@ FastAPI 통합 서버 — modules/app.py
 
 파일별 토큰과 검토자 키 등 인증 조건, 문서 미리보기 API 및 요청·응답 모델은 서버 실행 후 `/docs`에서 확인합니다.
 
-## 7. 프로젝트 문서
+## 8. 프로젝트 문서
 
 현재 저장소에 존재하는 경로를 기준으로 안내합니다.
 
@@ -123,7 +126,7 @@ FastAPI 통합 서버 — modules/app.py
 | [공통 데이터 모델](modules/1_agent_backend/schemas/contracts.py) | 요청·응답 계약 |
 | [공식 서식 자료 안내](modules/3_analytics/reference/README.md) | 공식 서식 원본과 검색 준비 데이터 |
 
-## 8. 프로젝트 구조
+## 9. 프로젝트 구조
 
 ```text
 .
@@ -153,60 +156,78 @@ FastAPI 통합 서버 — modules/app.py
     └── runtime/                  # 실행 중 생성되는 기록
 ```
 
-## 9. 로컬 실행 방법
-
-Python 3.12를 설치하고 `modules/Run.bat`을 실행합니다. 실행 위치와 관계없이 배치파일이 저장소 루트로 이동합니다. 배치파일은 `.venv`를 만들고 `requirements.txt`를 설치한 뒤 서버를 시작합니다.
-
-기존 로컬 가상환경으로 직접 실행할 경우:
-
-```powershell
-.\.venv312\Scripts\python.exe -m uvicorn modules.app:app --host 127.0.0.1 --port 8005
-```
-
-화면은 `http://127.0.0.1:8005/ui/`, 상태 확인은 `http://127.0.0.1:8005/health`입니다. 프런트엔드와 API는 같은 서버에서 제공합니다.
-
-### 새 가상환경에서 직접 실행
-
-Windows PowerShell에서 저장소 루트를 기준으로 실행합니다.
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn modules.app:app --host 127.0.0.1 --port 8005
-```
-
-루트 `.env`에 사용하는 기능의 환경 변수를 설정합니다. 필요한 변수와 모델 준비 사항은 아래 배포 항목에도 정리했습니다. API 문서는 `http://127.0.0.1:8005/docs`에서 확인합니다.
-
 ## 10. 배포
 
-저장소 루트를 기준으로 Python 3.12 환경에서 실행합니다. Render Web Service 설정:
+서비스는 **Render**에 배포했습니다.
 
-| 항목 | 값 |
-| --- | --- |
-| Build Command | `pip install -r requirements.txt` |
-| Start Command | `python -m uvicorn modules.app:app --host 0.0.0.0 --port $PORT` |
-| Health Check Path | `/health` |
+**서비스 바로가기:** [근로기준법.zip](https://aio4-second-project.onrender.com/ui/)
 
-환경 변수는 배포 서비스에 직접 등록합니다. 로컬 `.env`와 가상환경은 배포하지 않습니다. 루트 및 모듈별 `.env`의 설정을 배포 환경에도 옮겨야 같은 기능을 사용할 수 있습니다.
+## 11. 로컬 실행 방법
 
-| 설정 | 용도 |
-| --- | --- |
-| `OPENAI_API_KEY` | 설명 생성 및 문서 분석 API |
-| `LAW_API_OC` | 법제처 조회 인증. 배포 서버의 호출 IP·도메인 사용 허용 필요 |
-| `M1_REVIEW_API_KEY` | 문서 검토 확인 API 인증 |
-| `OPENAI_MODEL`, `M1_PLANNER_MODEL` | 별도로 지정한 설명·계획 모델 |
-| `M3_OPENAI_MODEL`, `M3_OPENAI_VISION_MODEL` | 문서 분석 모델 |
-| `M2_SEMANTIC_MODEL_DIR` | 의미 검색 모델 폴더. `model.onnx`, `tokenizer.json` 필요 |
-| `M2_RERANKER_MODEL_DIR` | 재순위 모델 폴더. `model.onnx`, `tokenizer.json` 필요 |
-| `M3_RAPIDOCR_MODEL_DIR` | OCR 모델 위치를 별도로 지정한 경우 설정 |
+**Python 3.12 · Git · Windows PowerShell**을 기준으로 합니다. 저장소에 없는 `.env`와 가상환경은 아래 순서로 직접 준비합니다.
 
-의미 검색·재순위 모델을 로컬에서 사용한다면 해당 파일을 배포 서버에도 준비하고 서버 기준 경로를 설정합니다. 기본 OCR에는 저장소에 포함된 `modules/3_analytics/.ocr_models/ch_PP-OCRv5_det_mobile.onnx`, `korean_PP-OCRv5_rec_mobile.onnx`가 필요합니다.
+### 1) 저장소 복제·패키지 설치
 
-모든 Python 의존성은 루트 `requirements.txt` 한 파일로 설치합니다. 문서 변환과 CPU용 Granite 패키지도 포함합니다. Granite 모델 파일은 별도로 준비하고 `M3_PRECISION_ENABLED`, `M3_GRANITE_MODEL_DIR` 등을 설정합니다. 기존 별도 실행 환경을 계속 사용한다면 `M3_PRECISION_PYTHON`도 지정합니다. CPU PyTorch 패키지는 공식 PyTorch CPU 인덱스에서 설치합니다. MCP 보조 조회를 사용한다면 `modules/2_data_search/labor-slang-mapper/start_mcp.py`가 호출하는 외부 실행 환경도 준비합니다.
+```powershell
+git clone https://github.com/encore-ai-campus/aio-04-p2-team3.git
+cd aio-04-p2-team3
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-배포 후 `/health`, `/ui/`, 법령 검색, 문서 업로드·미리보기, 근무표 계산을 확인합니다. DOCX 미리보기의 글꼴 탐색은 현재 Windows 글꼴 경로를 사용하므로 다른 OS에서는 해당 기능을 별도로 확인해야 합니다.
+이후 명령은 모두 저장소 루트에서 실행합니다. ZIP을 내려받았다면 압축을 푼 폴더에서 가상환경 생성부터 진행합니다. CPU PyTorch·Granite 관련 패키지가 포함되어 설치에 시간이 걸릴 수 있습니다.
 
-## 11. 실행 자료와 저장소 관리
+### 2) 환경 변수 설정
+
+루트에 UTF-8 형식의 `.env` 파일을 만들고, 아래 빈 값을 본인의 설정으로 채웁니다. 실제 키는 Git에 올리지 않습니다.
+
+```dotenv
+OPENAI_API_KEY=
+LAW_API_OC=
+M1_REVIEW_API_KEY=
+
+M1_UPLOAD_DIR=./modules/runtime/uploads
+M1_REVIEW_DIR=./modules/runtime/reviews
+M1_SESSION_DIR=./modules/runtime/sessions
+M1_TRACE_DIR=./modules/runtime/traces
+M1_CASE_DB=./modules/runtime/cases.sqlite3
+```
+
+| 변수 | 필요한 기능·준비 방법 |
+|---|---|
+| `OPENAI_API_KEY` | AI 설명·분석용 본인 API 키 |
+| `LAW_API_OC` | 법제처 조회용 OC 발급 및 실행 PC 호출 권한 등록. [M2 안내](modules/2_data_search/readme.md) 참고 |
+| `M1_REVIEW_API_KEY` | 백엔드 문서 검토 승인용 비밀값. 아래 명령으로 생성 |
+
+```powershell
+.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+화면·서버 상태는 키 없이도 확인할 수 있지만 관련 분석 기능은 제한됩니다. `runtime` 경로는 새 실행 자료의 저장 위치를 명시적으로 지정한 것입니다.
+
+모델을 바꾸려면 `OPENAI_MODEL`·`M1_PLANNER_MODEL`을 추가합니다. 기본값을 사용할 때는 해당 줄을 생략합니다. 문서 정밀 분석 모델과 선택 기능은 [M3 환경 변수 예시](modules/3_analytics/.env.example)와 [M3 안내](modules/3_analytics/README.md)를 참고합니다. 기본 OCR 모델은 저장소에 포함되며, 의미 검색·Granite 모델과 MCP 런타임은 별도 준비 대상입니다.
+
+### 3) 서버 실행·접속
+
+```powershell
+$env:PYTHONPATH = "$PWD\modules;$env:PYTHONPATH"
+.\.venv\Scripts\python.exe -m uvicorn modules.app:app --host 127.0.0.1 --port 8005 --env-file .env
+```
+
+| 주소 | 용도 |
+|---|---|
+| `http://127.0.0.1:8005/ui/` | 서비스 화면 |
+| `http://127.0.0.1:8005/health` | 서버 상태 |
+| `http://127.0.0.1:8005/docs` | API 문서 |
+
+질문만 입력해 확인한 뒤 문서를 첨부하고 계산 조건을 추가합니다. 답변의 문서 근거·법령 패널에서 출처를 확인할 수 있습니다. 종료는 `Ctrl+C`, 재실행은 위 두 명령을 사용합니다.
+
+- **모듈을 찾지 못할 때:** 저장소 루트인지, `PYTHONPATH`를 설정했는지 확인합니다.
+- **법령 조회·AI 설명이 안 될 때:** `.env`의 실제 키·호출 권한·모델 설정을 확인합니다.
+- **다른 PC에서 받은 가상환경은 재사용하지 않습니다.** macOS·Linux는 CPU PyTorch 패키지와 Windows 글꼴 의존성을 별도 확인해야 합니다.
+
+## 12. 실행 자료와 저장소 관리
 
 - `modules/1_agent_backend/`, `modules/2_data_search/`, `modules/3_analytics/`: API·검색·문서 분석·계산 코드.
 - `modules/4_frontend/web/`: 웹 화면과 정적 파일.
@@ -219,35 +240,33 @@ py -3.12 -m venv .venv
 
 업로드·검토·대화·추적 기록과 SQLite는 기본적으로 `modules/runtime/uploads/`, `modules/runtime/reviews/`, `modules/runtime/sessions/`, `modules/runtime/traces/`, `modules/runtime/cases.sqlite3`에 저장합니다. 재배포 후에도 보존하려면 영구 저장소를 연결하고 `M1_UPLOAD_DIR`, `M1_REVIEW_DIR`, `M1_SESSION_DIR`, `M1_TRACE_DIR`, `M1_CASE_DB`를 해당 경로로 설정합니다. 배포 서비스의 임시 파일 시스템에서는 재시작·재배포 후 데이터가 사라질 수 있습니다.
 
-## 12. 구현 시 고려사항과 향후 보완
-
-- 실제 조회한 법령·판례와 출처를 기준으로 안내하며, Mock 데이터를 검증된 결과로 표시하지 않습니다.
-- 추출값과 OCR 판독값은 원본 대조가 필요할 수 있습니다. 미추출 항목을 법적 누락으로 단정하지 않습니다.
-- 일반 문서 계산은 검토 승인과 입력·법령 검증 절차를 따릅니다. 개인별 근무표 계산은 별도 경로의 조건부 예상액입니다.
-- 업로드 파일에는 파일별 접근 토큰과 24시간 보관 기간을 적용합니다. 만료 정리는 관련 요청 시 수행되며 토큰 소유자는 조기 삭제할 수 있습니다.
-- 외부 API 인증, 모델 파일, 배포 OS에 따라 사용할 수 있는 기능이 달라집니다.
-- 복잡한 표·스캔 문서 정확도, 대표 사례 통합 검증, 사용자 계정별 권한, 운영 모니터링과 시연 자료를 보완할 수 있습니다.
-
-## 13. 구성원 역할 분담
-
-| 구성원 | 담당 | 주요 역할 |
-|---|---|---|
-| 김바로 | M1 | Agent, FastAPI, 공통 데이터 계약, 모듈 연동 |
-| 김지훈 | M2 | 법령·조문·판례 검색 및 공식 데이터 조회 |
-| 임이레 | M3, M4 | 문서 추출, 개인정보 마스킹, 계산 모듈, 웹 화면, 대화 인터페이스, API 연동|
-
-## 14. 프로젝트 회고
-
-팀원들의 실제 회고를 확인한 뒤 아래 항목으로 정리합니다.
-
-- **Plus:** 잘된 점
-- **Minus:** 아쉬웠던 점과 개선 과제
-- **Impressive:** 인상 깊었던 구현·협업 경험
-
-## 15. 참고 프로젝트
+## 13. 참고 프로젝트
 
 [LangGraph](https://github.com/langchain-ai/langgraph), [Retrieval Agent Template](https://github.com/langchain-ai/retrieval-agent-template), [Lawgent](https://github.com/WenzhuoXu/lawgent/blob/main/legal_helper/citations/validate.py), [lemini-pub](https://github.com/maantano/lemini-pub), [Starlette](https://github.com/encode/starlette), [pypdfium2](https://github.com/pypdfium2-team/pypdfium2), [RapidOCR](https://github.com/RapidAI/RapidOCR), [Pillow](https://github.com/python-pillow/Pillow), [Korean Law MCP](https://github.com/chrisryugj/korean-law-mcp)를 구현·API 참고에 사용했습니다. 각 프로젝트의 라이선스는 해당 저장소에서 확인합니다.
 
+## 14. 프로젝트 회고와 향후 개선
+
+구현 경험을 바탕으로 정리한 회고 초안입니다.
+
+### Plus · 잘된 점
+
+- 질문·문서 추출·법령 검색·계산을 하나의 대화 화면으로 연결하고, 답변의 문서 근거·법령 출처·계산 산식을 함께 확인하도록 구성했습니다.
+- 입력이 부족하면 추가 질문을 하고, 일반 문서 계산은 검토 승인·입력·법령 조건에 따라 처리하도록 했습니다. 개인별 근무표는 별도 경로에서 조건부 예상액을 제공합니다.
+- 실제 조회 근거와 Mock을 구분하고, 추출값·OCR 판독값의 원본 확인이 필요함을 안내했습니다. 미추출 항목을 법적 누락으로 단정하지 않는 원칙을 반영했습니다.
+- 업로드 파일에 접근 토큰과 24시간 보관 기간, 요청 시 만료 정리·조기 삭제 절차를 적용했습니다.
+
+### Minus · 아쉬웠던 점과 개선 과제
+
+- 개발 PC의 가상환경·설정에 의존하던 실행 안내를 외부 사용자용 설치·환경 변수·실행 절차로 보완했습니다. 앞으로 모듈별 import와 `.env` 탐색·저장 경로를 코드에서도 통일할 필요가 있습니다.
+- 외부 API 인증·모델 파일·배포 OS에 따라 기능 차이가 생깁니다. 복잡한 표·스캔 문서 판독과 API 장애·입력 부족 상황에 대한 통합 검증을 강화해야 합니다.
+- 개별 함수 시험과 실제 연동 시험을 구분하고, 동일 조건의 성능 비교·사용자 계정별 권한·운영 모니터링·시연 자료를 보강할 필요가 있습니다.
+
+### Impressive · 인상 깊었던 구현 경험
+
+- 자연어 질문을 쟁점과 확인 조건으로 바꾸고 문서 사실·검색 근거·계산 결과를 연결하려면, 단순 질의응답을 넘어 상담 상태와 출처를 함께 관리해야 했습니다.
+- 일반 문서 검토와 개인별 근무표 계산은 입력과 확인 절차가 달라, 같은 화면에서도 별도 처리 경로가 필요했습니다.
+- 설계서·시험 보고서·워크플로우를 정리하면서 구현된 기능과 한계, 추가 검증이 필요한 부분을 구분해 설명하는 중요성을 확인했습니다.
+
 ---
 
-문서 기준일: 2026-12-13
+문서 기준일: 2026-12-14
