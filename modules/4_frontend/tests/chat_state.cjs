@@ -11,7 +11,7 @@ const html=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
 const ids=new Set([...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]));
 const fields=new Map();const get=id=>{assert.ok(ids.has(id) || ['.brand','a[href="#lookup"]'].includes(id), 'Missing HTML element: '+id);if(!fields.has(id))fields.set(id,new Element());return fields.get(id);};
 const document={getElementById:get,querySelector:s=>get(s),querySelectorAll:()=>[],createElement:t=>new Element(t),createTextNode:t=>Object.assign(new Element('text'),{textContent:t}),body:new Element(),addEventListener(){}};
-const ctx=vm.createContext({document,Intl,URL,console,structuredClone});
+const ctx=vm.createContext({document,Intl,URL,console,structuredClone,setTimeout:fn=>fn()});
 const app=fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
 vm.runInContext(app,ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/chat.js'),'utf8'),ctx);
@@ -172,4 +172,14 @@ ctx.event=event;
   await vm.runInContext('sendChat(event)',ctx);
   assert.equal(rosterFollowup.answer,'계산식 보기');
   console.log('weekly pay to overtime follow-up: passed');
+  vm.runInContext('clear($("progress-steps"))',ctx);
+  for(const [status,message] of [['running','문서를 확인하고 있습니다.'],['completed','문서를 확인했습니다.'],['running','근거를 정리하고 있습니다.'],['running','답변 출력 중입니다.']]){
+    ctx.progressEvent={stage:'test',status,message};
+    await vm.runInContext('renderProgressEvent(progressEvent)',ctx);
+  }
+  assert.equal(get('progress-steps').children.length,3);
+  assert.equal(get('progress-steps').children[0].textContent,'문서를 확인했습니다.');
+  assert.equal(get('progress-steps').children[2].textContent,'답변 출력 중입니다.');
+  assert.equal(get('progress-message').hidden,true);
+  console.log('Progress timeline keeps the latest three messages in order: passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});
