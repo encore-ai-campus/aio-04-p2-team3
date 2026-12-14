@@ -203,21 +203,26 @@ async function cleanupUploads() {
   })));
 }
 // Show only server-approved progress labels; never show model reasoning or document contents.
-function renderProgressEvent(event) {
-  if (!["running", "completed", "failed"].includes(event.status)) return;
-  if (typeof event.message !== "string" || !event.message) return;
+async function renderProgressEvent(event, lastShownAt=null) {
+  if (!["running", "completed", "failed"].includes(event.status)) return lastShownAt;
+  if (typeof event.message !== "string" || !event.message) return lastShownAt;
   const list = $("progress-steps");
-  const current = list.firstElementChild;
-  const updatesCurrent = current && event.status !== "running" && current.dataset.stage === event.stage &&
-    current.classList.contains("active");
-  const item = updatesCurrent ? current : element("li", "", "");
+  const current=list.children[list.children.length-1];
+  if(current?.textContent===event.message)return lastShownAt;
+  if(lastShownAt!=null){
+    const remaining=900-(Date.now()-lastShownAt);
+    if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
+  }
+  const item = element("li", "", "");
   item.className = event.status === "running" ? "active" : event.status === "completed" ? "done" : "error";
   item.textContent = event.message;
-  if (!updatesCurrent) {
-    item.dataset.stage = event.stage || "step";
-    list.replaceChildren(item);
+  item.dataset.stage=event.stage||"step";
+  list.replaceChildren(...Array.from(list.children).slice(-2),item);
+  if(typeof window!=="undefined"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    for(const row of list.children)row.animate?.([{transform:"translateY(64px)",opacity:.5},{transform:"translateY(0)",opacity:1}],{duration:650,easing:"cubic-bezier(0.45,0,0.2,1)"});
   }
   $("progress-message").hidden = true;
+  return Date.now();
 }
 async function streamAnalysis(request) {
   let response;
@@ -240,12 +245,16 @@ async function streamAnalysis(request) {
   if (!response.body) throw new Error("진행 응답을 읽을 수 없습니다.");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  let pending = "", result = null;
+  let pending = "", result = null, lastProgressAt=null;
   async function consume(line) {
     if (!line.trim()) return;
     const event = JSON.parse(line);
-    if (event.type === "progress") renderProgressEvent(event);
-    else if (event.type === "result") result = event.data;
+    if (event.type === "progress") lastProgressAt=await renderProgressEvent(event,lastProgressAt);
+    else if (event.type === "result") {
+      lastProgressAt=await renderProgressEvent({stage:"answer_output",status:"running",message:"답변 출력 중입니다."},lastProgressAt);
+      await new Promise(resolve=>setTimeout(resolve,700));
+      result=event.data;
+    }
     else if (event.type === "error") throw new Error(event.message || "분석에 실패했습니다.");
   }
   try {
