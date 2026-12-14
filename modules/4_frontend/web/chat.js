@@ -57,7 +57,8 @@ function renderConclusionTable(rows){
   ["상태","항목","검토 결과"].forEach(label=>header.append(element("th","",label)));
   head.append(header);table.append(head);
   const body=element("tbody","");
-  rows.forEach(({status,item,detail})=>{const row=element("tr","");row.append(element("td","",status||"요약"),element("th","",item||"검토 내용"),element("td","",detail||"—"));body.append(row);});
+  const statusLabels={warning:"확인 필요",error:"판독 실패",success:"확인 완료",partial:"일부 확인",completed:"확인 완료",failed:"분석 실패"};
+  rows.forEach(({status,item,detail})=>{const row=element("tr","");row.append(element("td","",statusLabels[status]||status||"요약"),element("th","",item||"검토 내용"),element("td","",detail||"—"));body.append(row);});
   table.append(body);return table;
 }
 function renderRosterEvidence(target, evidence, turn, focusKey){
