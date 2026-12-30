@@ -60,6 +60,7 @@ class DocumentData(BaseModel):
     precision_suggestion: dict[str, Any] = Field(default_factory=dict)
     statement_details: dict[str, Any] = Field(default_factory=dict)
     work_log: dict[str, Any] = Field(default_factory=dict)
+    attendance: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class Response(BaseModel):
@@ -88,19 +89,19 @@ SENSITIVE = (
 # W/#는 OCR에서 통화기호로 오인식되는 후보다. 라벨·셀 연결 근거 없이 금액으로 쓰지 않는다.
 MONEY = (r"(?P<currency>[₩￦WＷ#])?\s*(?P<value>[+−-]?(?:\d{1,3}(?:,\d{3})+|"
          r"\d{1,3}(?:\.\d{3}){2,}|\d+)(?:\.\d+)?)\s*(?P<scale>만)?\s*(?(currency)원?|원)(?![\d.,A-Za-z%])")
-TIME = r"(?P<value>(?:[01]?\d|2[0-3]):[0-5]\d\s*[~∼〜–-]\s*(?:[01]?\d|2[0-3]):[0-5]\d)(?!\d)"
+TIME = r"(?P<value>(?:[01]?\d|2[0-3]):[0-5]\d\s*(?:[~∼〜–-]|부터)\s*(?:[01]?\d|2[0-3]):[0-5]\d)(?!\d)"
 # field -> (라벨, 값 패턴, 단위). 추출 항목은 이곳에서만 확장한다.
 RULES = {
-    "monthly_salary": (r"월급|월\s*급여", MONEY, "원/월"),
+    "monthly_salary": (r"월급|월\s*급여|월\s*\(\s*일\s*,\s*시간\s*\)\s*급\s*[:：]?\s*월", MONEY, "원/월"),
     "base_salary": (r"기본급", MONEY, "원"),
     "hourly_wage": (r"시급", MONEY, "원/시간"),
     "bonus": (r"(?<![가-힣A-Za-z])상여금", MONEY, "원"),
     "overtime_pay": (r"연장(?:근로)?수당", MONEY, "원"),
     "night_pay": (r"야간(?:근로)?수당", MONEY, "원"),
     "holiday_pay": (r"휴일(?:근로)?수당", MONEY, "원"),
-    "gross_pay": (r"지급\s*총액|총\s*지급액|공제\s*전\s*총액", MONEY, "원"),
+    "gross_pay": (r"지급\s*총액|총\s*지급액|지급\s*합계|급여\s*총액|공제\s*전\s*총액", MONEY, "원"),
     "deductions": (r"공제\s*합계|총\s*공제액|공제\s*총액", MONEY, "원"),
-    "net_pay": (r"실\s*지급액|차인\s*지급액|결정\s*\(\s*차인\s*\)\s*지급액", MONEY, "원"),
+    "net_pay": (r"실\s*지급액|실\s*수령액|차인\s*지급액|결정\s*\(\s*차인\s*\)\s*지급액", MONEY, "원"),
     "work_hours": (r"소정\s*근로\s*시간|근로\s*시간|근무\s*시간|출퇴근\s*시간", TIME, None),
     "break_time": (r"휴게시간", TIME, None),
     "break_minutes": (r"휴게시간", r"(?P<value>\d+)\s*분", "분"),
@@ -257,6 +258,11 @@ def _read_pages(path: Path) -> tuple[list[str], list[str], list[str]]:
                 methods.append(method)
                 _pdf_progress(texts, methods, failures, reader.page_count)
                 continue
+            if text:
+                try:
+                    text = _format_readers().pdf_table_text(page, text)
+                except Exception as exc:
+                    logger.warning('PDF 표 위치 판독 실패: page=%d type=%s', number, type(exc).__name__)
             if text and (review := _pdf_ocr_review(page, text)):
                 if review.get('reason') == 'limited_text_with_large_image':
                     try:
@@ -452,7 +458,7 @@ def _collect_facts(texts: list[str], methods: list[str]):
     facts, warnings = [], []
     for number, (text, method) in enumerate(zip(texts, methods), 1):
         for field, (label, pattern, unit) in RULES.items():
-            for match in re.finditer(r"(?:" + label + r")\s*[:：]?\s*" + pattern, text):
+            for match in re.finditer(r"(?:" + label + r")\s*[:：|]?\s*" + pattern, text):
                 if field=='bonus' and re.search(r'(?:정기|명절|특별)\s*$',text[max(0,match.start()-30):match.start()]):
                     continue  # 한정 표현까지 포함한 별칭 경로에서 근거와 확인 필요 표시를 보존한다.
                 if pattern==MONEY and '\n' in text[match.start():match.start('value')]:
@@ -714,6 +720,16 @@ def _spatial_facts(facts, locations, texts=None):
                     direction = 'same_column_below'
                 if not candidates:
                     continue
+                # 지급·공제 열이 나란한 표에서는 다음 항목명을 넘어 금액을 연결하지 않는다.
+                boundaries = [_token_rect(t)[0] for t in tokens if _same_row(token, t)
+                              and _token_rect(t)[0] >= rect[2]
+                              and (bool(_money_labels(_ocr_label(t))) or
+                                   re.sub(r'\s+', '', t['text']) in ITEM_NAMES or
+                                   re.sub(r'\s+', '', t['text']) in ITEM_ALIASES)]
+                if direction == 'same_row' and boundaries:
+                    candidates = [(t, m) for t, m in candidates if _token_rect(t)[0] < min(boundaries)]
+                if not candidates:
+                    continue
                 row_text = (' '.join(t['text'] for t in sorted(tokens,key=lambda t:_token_rect(t)[0]) if _same_row(token,t))
                             if direction=='same_row' else label+' '+' '.join(t['text'] for t,_ in candidates))
                 link = {'field':field, 'label_token_id':token['id'], 'needs_review':True, 'connection_basis':direction,
@@ -790,8 +806,8 @@ STATEMENT_TYPES = {
     'travel':'출장여비|여비정산', 'license':'자격수당', 'payroll':'급여명세|임금명세',
 }
 STATEMENT_LABELS = {
-    'gross_pay':r'지급총액|총지급액', 'total_deduction':r'공제총액|총공제액|공제합계',
-    'net_pay':r'결정\(차인\)지급액|차인지급액|실지급액',
+    'gross_pay':r'지급총액|총지급액|지급합계|급여총액', 'total_deduction':r'공제총액|총공제액|공제합계',
+    'net_pay':r'결정\(차인\)지급액|차인지급액|실지급액|실수령액',
     'daily_ordinary_wage':'1일통상임금', 'hourly_ordinary_wage':'통상시급',
     'raw_total':'자격수당합계', 'total_expense':'여비총액', 'corp_card_deduction':'법인카드차감액',
     'daily_applied_wage':'적용1일임금', 'applied_daily_allowance':'적용1일휴업수당',
@@ -980,8 +996,9 @@ def _native_statement_rows(texts,methods,locations):
     """명시적 열 경계·머리글이 있는 표만 읽는다. 단위·분류를 추측하지 않는다."""
     positions={loc['page']:loc for loc in locations}
     labels={**ITEM_NAMES,**{alias:ITEM_NAMES[target] for alias,target in ITEM_ALIASES.items()}}
-    labels.update({'지급총액':'지급','총지급액':'지급','공제합계':'공제','공제총액':'공제',
-                   '총공제액':'공제','실지급액':'지급','차인지급액':'지급'})
+    labels.update({'지급총액':'지급','총지급액':'지급','지급합계':'지급','급여총액':'지급',
+                   '공제합계':'공제','공제총액':'공제','총공제액':'공제',
+                   '실지급액':'지급','차인지급액':'지급','실수령액':'지급'})
     output=[]
     header=None
     for page,(text,method) in enumerate(zip(texts,methods),1):
@@ -1533,6 +1550,7 @@ def _safe_document_checks(masked, methods, kind, failures, facts, source_format,
 
 
 def _result(texts: list[str], methods: list[str], failures: list[str], source_format="pdf", location_basis="pdf_page", source_locations=None, reader_backend="pymupdf") -> dict[str, Any]:
+    attendance = [loc['attendance'] for loc in source_locations or [] if 'attendance' in loc]
     masked = _mask_pages(texts)
     facts, alias_warnings = _collect_facts(masked, methods)
     facts = _layout_text_facts(facts,source_locations or [])
@@ -1575,7 +1593,19 @@ def _result(texts: list[str], methods: list[str], failures: list[str], source_fo
                 if fact.page == page:
                     fact.needs_review = True
     kind = _classify(masked)
-    if kind == "unknown" and not work_log['applied']:
+    if kind == "payslip":
+        # PDF tables frequently print the currency once in the column header.
+        for page, text in enumerate(masked, 1):
+            if not re.search(r'(?:지급|공제)액\s*[(（]\s*원\s*[)）]', text):
+                continue
+            for field in ('base_salary', 'gross_pay', 'deductions', 'net_pay', 'overtime_pay', 'night_pay', 'holiday_pay'):
+                label = RULES[field][0]
+                for match in re.finditer(rf'(?m)^\s*(?:{label})[ \t]*\n[ \t]*(\d{{1,3}}(?:,\d{{3}})+|\d+)[ \t]*(?:원)?[ \t]*$', text):
+                    value = match[1].replace(',', '')
+                    if not any(f.field == field and f.page == page and f.value == value for f in facts):
+                        facts.append(Fact(field=field, value=value, unit='원', raw_text=match[0].strip(),
+                            page=page, extraction_method=methods[page-1], needs_review=True))
+    if kind == "unknown" and not work_log['applied'] and not attendance:
         missing.append("문서 종류 확인: 근로계약서 / 급여명세서 / 기타")
     for record in work_log['records']:
         if record['needs_review']:
@@ -1606,14 +1636,15 @@ def _result(texts: list[str], methods: list[str], failures: list[str], source_fo
     warnings.extend(check_errors)
     structured=details.get('document_type') not in ('contract','unknown') and any(
         details.get(key) for key in ('critical_amounts','dates','line_items'))
-    status = "error" if failures or check_errors else "success" if facts or structured or work_log['records'] else "empty"
+    status = "error" if failures or check_errors else "success" if facts or structured or work_log['records'] or attendance else "empty"
     error = '사실 추출 결과는 보존했지만 문서 읽기 또는 서식 점검 일부가 실패했습니다. 추가 확인 항목을 확인하세요.' if check_errors else (
         "문서 일부 내용을 읽지 못했습니다. 추가 확인 항목을 확인하세요." if failures else None)
     return Response(status=status, data=DocumentData(kind=kind, pages=len(texts), facts=facts,
                     masked_pages=list(masked),
                     warnings=warnings, contract_review=reviews['contract_review'], payslip_review=reviews['payslip_review'], source_format=source_format,
                     location_basis=location_basis, source_locations=source_locations or [], reader_backend=reader_backend,
-                    precision_suggestion=suggestion,statement_details=details,work_log=work_log), missing_inputs=missing + failures + check_errors,
+                    precision_suggestion=suggestion,statement_details=details,work_log=work_log,
+                    attendance=attendance), missing_inputs=missing + failures + check_errors,
                     error=error).model_dump()
 
 

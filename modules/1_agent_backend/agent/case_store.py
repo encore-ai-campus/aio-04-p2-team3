@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import closing
 import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -72,7 +73,7 @@ class SQLiteCaseRepository:
     def load(self, thread_id: str) -> CaseState | None:
         if not self._valid(thread_id):
             return None
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             saver = SqliteSaver(conn)
             self._expire(conn, saver)
             row = conn.execute("SELECT case_id FROM m1_cases WHERE thread_id = ?", (thread_id,)).fetchone()
@@ -88,7 +89,7 @@ class SQLiteCaseRepository:
     def save(self, case: CaseState) -> None:
         if not self._valid(case.case_id) or not self._valid(case.thread_id):
             raise ValueError("Invalid case identifier")
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             saver = SqliteSaver(conn)
             self._expire(conn, saver)
             existing = conn.execute("SELECT case_id FROM m1_cases WHERE thread_id = ?", (case.thread_id,)).fetchone()
@@ -108,7 +109,7 @@ class SQLiteCaseRepository:
     def delete(self, case_id: str) -> bool:
         if not self._valid(case_id):
             return False
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             saver = SqliteSaver(conn)
             self._expire(conn, saver)
             row = conn.execute("SELECT thread_id FROM m1_cases WHERE case_id = ?", (case_id,)).fetchone()

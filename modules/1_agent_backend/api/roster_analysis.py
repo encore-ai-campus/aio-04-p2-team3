@@ -82,6 +82,7 @@ def _roster_weekly_estimate(sheets, worker, state, records, dialogue):
 def _public_laws(reference_date, issue='근로기준법 제50조 제54조 제55조 제56조'):
     """Only fixed public terms go to M2, never names or uploaded contents."""
     try:
+        reference_date = reference_date or import_module('modules.2_data_search.law_api').today_in_korea().isoformat()
         tools = import_module('1_agent_backend.agent.tools').get_registered_tools()
         response = tools['search_law_articles'](
             issue=issue, reference_date=reference_date, include_cases=False)
@@ -622,6 +623,20 @@ def local_roster_response(payload, answer='', mode='answer'):
     question = str(payload.get('question') or '')
     manual = payload.get('payroll')
     previous = payload.get('_roster_state')
+    if previous is None and manual is None:
+        # A payroll review needs all attached documents in the same graph turn.
+        from .extraction_cache import load_extraction
+        mixed_formats = len({path.suffix.lower() for _, path in files if path}) > 1
+        for fid, path in files:
+            if path is None:
+                continue
+            cached = load_extraction(fid, path)
+            if mixed_formats and cached is None:
+                return None
+            data = (cached or {}).get('data') or {}
+            if data.get('kind') in {'contract', 'payslip'} or (
+                    data.get('attendance') and not any(r.get('named_workers') for r in data['attendance'])):
+                return None
     file_id, file_path = spreadsheets[0]
     token = (payload.get('file_access_tokens') or {}).get(file_id, '')
     self_summary = bool(re.search(

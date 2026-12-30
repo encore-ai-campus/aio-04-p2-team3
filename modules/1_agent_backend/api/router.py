@@ -21,7 +21,7 @@ from .file_store import ROOT, authorized_file, cleanup_expired, delete_file, sav
 from .extraction_cache import save_extraction, load_extraction, delete_extraction
 from .document_preview import page_png, evidence_boxes, roster_pdf_cell_boxes
 from .review_store import create_review, remove_file_reviews
-from .session_store import create_session, load_session, update_session, save_focus, save_clarifications, delete_case_sessions
+from .session_store import create_session, load_session, update_session, save_focus, save_clarifications, delete_case_sessions, remember_dialogue
 from ..agent.case_store import SQLiteCaseRepository, record_local_case
 
 
@@ -152,6 +152,7 @@ def analyze(req: contracts.AnalyzeRequest):
     result = graph.run_agent(req.model_dump())
     # 완료된 일반 분석도 같은 문서를 놓고 후속 질문을 이어갈 수 있게 한다.
     session_payload = {**payload, "case_id": result.get("case_id"), "thread_id": result.get("thread_id")}
+    remember_dialogue(session_payload, result)
     if result.get("contract_review"):
         session_payload["_contract_comparison_pending"] = True
     result["session_id"] = create_session(session_payload, result.get("missing_inputs", []))
@@ -245,6 +246,7 @@ def continue_analyze(session_id: str, req: contracts.ContinueAnalyzeRequest):
         return contracts.AnalyzeResponse.model_validate(local)
     result = graph.run_agent(payload)
     result["session_id"] = session_id
+    remember_dialogue(payload, result, req.answer)
     payload.update(case_id=result.get("case_id"), thread_id=result.get("thread_id"))
     payload.pop("_prior_focus", None)
     payload.pop("_asked_clarifications", None)
@@ -328,10 +330,12 @@ def analyze_stream(req: contracts.AnalyzeRequest):
 
         def worker():
             started = perf_counter()
+            result = {}
             try:
                 result = graph.run_agent(req.model_dump(), progress_callback=publish)
                 # 스트리밍 경로도 REST와 동일하게 완료 후 이어가기 세션을 생성한다.
                 session_payload = {**payload, "case_id": result.get("case_id"), "thread_id": result.get("thread_id")}
+                remember_dialogue(session_payload, result)
                 if result.get("contract_review"):
                     session_payload["_contract_comparison_pending"] = True
                 result["session_id"] = create_session(session_payload, result.get("missing_inputs", []))
@@ -494,10 +498,11 @@ async def analyze_precision(
 
 
 @router.get("/v1/laws/search")
-def search_laws(q: str, reference_date: str = "2026-12-01"):
+def search_laws(q: str, reference_date: str = ""):
     """P4 법조항 직접 검색 엔드포인트."""
     tools = tools_mod.get_registered_tools()
-    return tools["search_law_articles"](issue=q, reference_date=reference_date)
+    as_of = reference_date or import_module('modules.2_data_search.law_api').today_in_korea().isoformat()
+    return tools["search_law_articles"](issue=q, reference_date=as_of)
 
 
 @router.get("/v1/precedents")

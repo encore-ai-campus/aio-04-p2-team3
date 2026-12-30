@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from time import monotonic, sleep
 from typing import Any, Literal
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from xml.etree import ElementTree as ET
@@ -79,7 +79,7 @@ def rows(root: ET.Element, key: str) -> list[ET.Element]:
 def _read_oc() -> str:
     if "LAW_API_OC" in os.environ:
         return os.environ["LAW_API_OC"].strip()
-    for path in (MODULE_DIR / ".env", MODULE_DIR.parents[1] / ".env"):
+    for path in (MODULE_DIR.parents[1] / ".env", MODULE_DIR.parent / '.env', MODULE_DIR / ".env"):
         try:
             lines = path.read_text(encoding="utf-8-sig").splitlines()
         except FileNotFoundError:
@@ -220,6 +220,15 @@ class LawAPI:
             try:
                 with self._opener.open(Request(url), timeout=min(timeout, remaining)) as result:
                     payload = result.read(RESPONSE_LIMIT + 1)
+            except HTTPError as exc:
+                if exc.code in {401, 403}:
+                    raise LawAPIError(f'법제처 API 인증·활용 권한을 확인하세요 (HTTP {exc.code}, {target}).') from None
+                if exc.code == 429:
+                    raise LawAPIError(f'법제처 API 호출 한도를 초과했습니다 (HTTP 429, {target}).') from None
+                if exc.code < 500 or attempt >= 2:
+                    raise LawAPIError(f'법제처 API HTTP 오류가 발생했습니다 (HTTP {exc.code}, {target}).') from None
+                sleep(RETRY_DELAY)
+                continue
             except (URLError, OSError):
                 if attempt >= 2 or self._deadline - monotonic() <= RETRY_DELAY + 1:
                     raise LawAPIError(f"법제처 API에 연결할 수 없습니다 ({target}).") from None

@@ -30,6 +30,10 @@ def _safe_request(request: dict) -> dict:
     """Keep legacy continuation usable while masking free text before disk writes."""
     safe = dict(request)
     safe.pop('_case_memory', None)  # The case repository owns structured case memory.
+    safe['_dialogue'] = [{'role': item['role'], 'content': masked_text(item['content'])[:1500]}
+                         for item in (safe.get('_dialogue') or [])[-8:]
+                         if isinstance(item, dict) and item.get('role') in {'user', 'assistant'}
+                         and isinstance(item.get('content'), str)]
     for key in ("question", "additional_note"):
         if isinstance(safe.get(key), str):
             safe[key] = masked_text(safe[key])
@@ -56,6 +60,16 @@ def _safe_request(request: dict) -> dict:
                 safe[key] = {name: masked_text(item) if isinstance(item, str) else item
                              for name, item in value.items()}
     return safe
+
+
+def remember_dialogue(payload: dict, result: dict, current: str | None = None) -> None:
+    """Keep a short masked conversation in the existing expiring session only."""
+    history = list(payload.get('_dialogue') or [])
+    question = current if current is not None else payload.get('question', '')
+    history.append({'role': 'user', 'content': str(question)})
+    if result.get('answer'):
+        history.append({'role': 'assistant', 'content': str(result['answer'])})
+    payload['_dialogue'] = _safe_request({'_dialogue': history})['_dialogue']
 
 
 def create_session(request: dict, missing_inputs: list[str]) -> str:

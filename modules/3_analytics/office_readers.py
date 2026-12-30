@@ -162,13 +162,63 @@ def worker_names(sheets):
     return names
 
 
+def _attendance_columns(cells):
+    roles = {}
+    for col, cell in cells.items():
+        label = re.sub(r'\s+', '', str(cell['value']))
+        role = header_role(label)
+        if re.fullmatch(r'(휴게|휴식)(시간)?(?:\(분\)|\[분\])', label):
+            role = 'break_minutes'
+        if re.fullmatch(r'(실근로|실근무|순근무|실제근무)시간(?:\((?:h|시간)\)|\[(?:h|시간)\])?', label, re.I):
+            role = 'net_hours'
+        if role:
+            roles[role] = col
+    return roles
+
+
+def _clock_minutes(value):
+    hours, mins = map(int, value.split(':'))
+    return 60 * hours + mins
+
+
+def _attendance_row(columns, cells, rendered):
+    def literal(role):
+        entry = cells.get(columns.get(role), {})
+        return '' if entry.get('formula') else str(entry.get('value', '')).strip()
+
+    day = literal('date')
+    try:
+        day = datetime.strptime(day, '%Y-%m-%d').date().isoformat()
+    except ValueError:
+        return None
+    start, end, pause = literal('in'), literal('out'), literal('break_minutes')
+    duration = literal('net_hours')
+    minutes = None
+    clock = r'(?:[01]?\d|2[0-3]):[0-5]\d'
+    if re.fullmatch(clock, start) and re.fullmatch(clock, end) and pause.isdecimal():
+        elapsed = _clock_minutes(end) - _clock_minutes(start)
+        if elapsed > 0 and int(pause) <= elapsed:
+            minutes = elapsed - int(pause)
+    elif re.fullmatch(r'\d+(?:\.\d+)?', duration) and Decimal(duration) <= 24:
+        net = Decimal(duration) * 60
+        if net == int(net):
+            minutes = int(net)
+    elif not start and not end and any(v.strip() in {'휴무', '주휴일', '휴일', '비번'} for v in rendered):
+        minutes = 0
+    return dict(date=day, minutes=minutes)
+
+
 def read_xlsx(path):
     sheets = read_workbook(path)
     names = worker_names(sheets)
     texts, locations, warnings = [], [], []
     for sheet in sheets:
+        columns = {}
         for row in sheet['rows']:
             cells = row['cells']
+            roles = _attendance_columns(cells)
+            if 'date' in roles:
+                columns = roles
             rendered = []
             for col in range(1, max(cells)+1):
                 cell = cells.get(col, {})
@@ -180,6 +230,11 @@ def read_xlsx(path):
             locations.append(dict(page=len(texts), physical_page=None, kind='table_row',
                                   part=sheet['part'], table=sheet['part'], row=row['row'],
                                   column_count=len(rendered), merged_cells=sheet['merged']))
+            if 'date' in columns and ('net_hours' in columns or {'in', 'out'} <= columns.keys()):
+                attendance = _attendance_row(columns, cells, rendered)
+                if attendance:
+                    locations[-1]['attendance'] = dict(attendance, multiple_workers=len(names) > 1,
+                        named_workers=bool(names), row=row['row'], page=len(texts), part=sheet['part'])
     warnings.append('엑셀은 보이는 시트의 저장값을 읽습니다. 수식은 실행하지 않으며 수식 셀은 계산 입력에서 제외합니다.')
     return texts or [''], ['text']*max(1, len(texts)), [], locations, warnings
 

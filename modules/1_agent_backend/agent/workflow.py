@@ -77,6 +77,7 @@ class WorkflowState(TypedDict, total=False):
     case_understanding: Any
     irac: list[dict[str, Any]]
     payslip_v2_ok: bool
+    semantic_understanding: Any
 
 
 def _load_case(state: WorkflowState) -> dict[str, Any]:
@@ -104,15 +105,22 @@ def _load_case(state: WorkflowState) -> dict[str, Any]:
                 slot: "failed" if status == "found" else status
                 for slot, status in case.document_slot_status.items()}
             state["response"]["missing_inputs"].append("이전 상담 문서 접근 권한 또는 보관 기간 확인")
-    return {"case": case, "last_action": "load_case"}
+    if not payload.get('reference_date'):
+        from importlib import import_module
+        today = import_module('modules.2_data_search.law_api').today_in_korea().isoformat()
+        payload = {**payload, 'reference_date': case.reference_date or today,
+                   '_reference_date_defaulted': True}
+    return {"case": case, 'payload': payload, "last_action": "load_case"}
 
 
 def _save_case(state: WorkflowState) -> dict[str, Any]:
     case = state["case"].model_copy(deep=True)
     payload = state["payload"]
     case.turn += 1
+    case.last_focus = state.get('question_focus') or {}
     case.reference_date = payload.get("reference_date") or case.reference_date
-    case.reference_date_source = "user" if payload.get("reference_date") else case.reference_date_source
+    case.reference_date_source = ("user" if payload.get("reference_date") and not payload.get('_reference_date_defaulted')
+                                  else case.reference_date_source)
     case.document_ids = list(dict.fromkeys([*case.document_ids, *(payload.get("file_ids") or [])]))
     # Keep a bounded, structured reminder across turns. Raw answers and document text
     # stay in their existing stores and never enter the short context summary.
@@ -142,6 +150,15 @@ def _case_understand(state: WorkflowState) -> dict[str, Any]:
                  "inherited_topic": True}
     understood = understand_case(unicodedata.normalize("NFKC", masked_text(str(current))),
                                  state["case"], focus)
+    semantic = state.get('semantic_understanding')
+    if semantic is not None:
+        known = {f.slot for f in understood.fact_updates}
+        understood.fact_updates.extend(f for f in semantic.fact_updates if f.slot not in known)
+        understood.issue_candidates = list(dict.fromkeys([*understood.issue_candidates, *semantic.issue_candidates]))
+        understood.new_topic = understood.new_topic or semantic.new_topic
+        understood.case_specific = understood.case_specific or semantic.case_specific
+        if understood.user_role_candidate == 'unknown':
+            understood.user_role_candidate = semantic.user_role_candidate
     return {"case_understanding": understood}
 
 
@@ -268,7 +285,19 @@ def _understand(state: WorkflowState) -> dict[str, Any]:
         return {"question_purpose": "", "valid_issues": False, "last_action": "understand",
                 "response": state["response"]}
     # M1 질문 스킬은 실행 절차만 고른다. 현장어 근거는 기존 M2 Tool에서 조회한다.
-    focus = choose_skill(question, state["payload"].get("_prior_focus"))
+    case = state.get('case')
+    prior_focus = state['payload'].get('_prior_focus') or getattr(case, 'last_focus', {})
+    current = masked_text(str(state['payload'].get('_latest_answer') or question))
+    focus = choose_skill(current, prior_focus)
+    semantic = None
+    if state.get('registered_tools') is None and case is not None:
+        from .language_understanding import understand
+        try:
+            dialogue = question + '\n' + str(state['payload'].get('additional_note') or '')
+            dialogue += '\n최근 대화: ' + str(state['payload'].get('_dialogue') or [])
+            focus, semantic = understand(current, case, focus, dialogue=dialogue)
+        except Exception as exc:
+            logger.warning('Question understanding fallback: type=%s', type(exc).__name__)
     skill_context = {}
     skill_tool = state.get("tools", {}).get("retrieve_workplace_skill")
     if skill_tool is not None:
@@ -285,6 +314,7 @@ def _understand(state: WorkflowState) -> dict[str, Any]:
     if focus.get("skill"):
         observations.append({"tool": "question_skill", "status": focus["skill"]})
     return {"question_purpose": question, "request_intent": request_intent,
+            'semantic_understanding': semantic,
             "question_focus": focus,
             "skill_context": skill_context,
             "observations": observations, "last_action": "understand"}
@@ -337,6 +367,10 @@ def _decide(state: WorkflowState) -> dict[str, Any]:
         return {"next_action": action, "response": response, "decisions": decisions}
     plan = law.data.get("analytics_plan") if law is not None and isinstance(law.data, dict) else None
     has_plan = isinstance(plan, dict) and bool(plan.get("calculations"))
+    # An explanatory question must not open a payroll questionnaire just because
+    # retrieval returned a possible calculation plan.
+    if state.get('semantic_understanding') is not None and not (state.get('question_focus') or {}).get('wants_amount'):
+        has_plan = False
     reviewed = bool(state.get("reviewed"))
     if state.get("request_intent"):
         options, fallback = ["finish"], "finish"
@@ -411,10 +445,10 @@ def _route_contract_review(state: WorkflowState) -> str:
 def _route_payslip_review(state: WorkflowState) -> str:
     from .payslip_review_v2 import eligible
     try:
-        return "payslip_review_v2" if eligible(state) else "case_understand"
+        return "payslip_review_v2" if eligible(state) else "contract_route"
     except Exception:
         logger.exception("임금명세서 V2 분기 실패; 기존 경로 사용")
-        return "case_understand"
+        return "contract_route"
 
 
 def _route_document_comparison(state: WorkflowState) -> str:
@@ -423,8 +457,35 @@ def _route_document_comparison(state: WorkflowState) -> str:
 
 
 def _document_comparison(state: WorkflowState) -> dict[str, Any]:
-    from .contract_payslip_comparison import review
-    return {"response": review(state), "last_action": "document_comparison"}
+    from .contract_payslip_comparison import review, _task
+    from .graph import _verified
+    response = review(state)
+    task = _task(state)
+    topics = {'sum_attendance': '근로기준법 제50조 근로시간',
+              'reconcile_pay': '근로기준법 제48조 임금명세서 근로기준법 제56조 연장근로수당'}
+    query = topics.get(task) or build_law_query(case=state['case'], current_issues=[],
+        focus=state.get('question_focus') or {}, masked_question=state.get('question_purpose', ''),
+        document_context=state.get('document_context') or [], documents=state['documents'],
+        skill_context=state.get('skill_context') or {})
+    refs = []
+    try:
+        law = state['tools']['search_law_articles'](issue=query, reference_date=state['payload']['reference_date'],
+            categories=allowed_categories(state['payload'].get('categories')), include_cases=False)
+        candidates = [ref for issue in law.get('data', {}).get('issue_links', []) for ref in issue.get('law_refs', [])]
+        for ref in [*candidates, *law.get('sources', [])]:
+            if _verified(ref) and ref not in refs and (task not in topics or
+                    (ref['law'] == '근로기준법' and ref['article'] in query)):
+                refs.append(ref)
+    except Exception as exc:
+        logger.warning('문서 대조 법령 조회 실패: type=%s', type(exc).__name__)
+    issues = response.get('matched_issues') or [dict(issue_id=1, title='문서 대조',
+        document_evidence=[dict(fact, file_id=fid) for fid, doc in state['documents'].items()
+                           for fact in doc.data.get('facts', [])])]
+    issues[0]['law_refs'] = refs
+    response.update(matched_issues=issues, law_lookup_status='verified' if refs else 'unavailable')
+    if not refs:
+        response['answer'] += ' 관련 법령 원문을 조회하지 못해 법적 판단은 유보합니다.'
+    return {"response": response, "last_action": "document_comparison"}
 
 
 def _payslip_review_v2(state: WorkflowState) -> dict[str, Any]:
@@ -638,7 +699,7 @@ def _explain(state: WorkflowState) -> dict[str, Any]:
     _emit(state, "explanation", "running", "확인된 근거를 바탕으로 설명을 정리하고 있습니다.")
     if any(item["law_refs"] for item in response["summary_items"]):
         generator = state.get("explanation_generator") or (
-            generate_explanations if state.get("registered_tools") is None else None)
+            generate_explanations if state.get("registered_tools") is None and state.get('semantic_understanding') is None else None)
         if generator is not None:
             started = perf_counter()
             try:
@@ -895,6 +956,22 @@ def _finish(state: WorkflowState) -> dict[str, Any]:
                               "법령 조회·분석을 완료하지 못했습니다. 문서 판독 결과와 추가 확인 항목을 확인하세요.")
         if response.get("status") == "failed":
             response["status"] = "partial"
+    if state.get('registered_tools') is None and state.get('question_purpose'):
+        from .conversation_answer import generate
+        try:
+            answer = generate(state)
+            if answer:
+                response['answer'] = answer
+        except Exception as exc:
+            logger.warning('Conversation answer fallback: type=%s code=%s', type(exc).__name__, getattr(exc, 'code', 'api_error'))
+            response['missing_inputs'] = list(dict.fromkeys([
+                *response.get('missing_inputs', []), 'AI 답변 생성 실패: 확인된 기본 결과를 표시합니다.']))
+            if response.get('status') == 'completed':
+                response['status'] = 'partial'
+    refs = [ref for item in [*response.get('summary_items', []), *response.get('matched_issues', [])]
+            for ref in item.get('law_refs', []) if ref.get('verified') == 'verified']
+    if refs:
+        response['law_lookup_status'] = 'verified'
     status = state["response"].get("status")
     _emit(state, "final", "completed", "분석을 완료하지 못해 확인이 필요합니다." if status == "failed"
           else "추가 정보가 필요한 항목을 정리했습니다." if status == "needs_input"
@@ -949,17 +1026,19 @@ def build_workflow():
     builder.add_conditional_edges("understand",
                                   lambda state: "documents" if state.get("question_purpose") else "finish",
                                   {"documents": "documents", "finish": "finish"})
-    builder.add_conditional_edges("documents", _route_document_comparison,
+    builder.add_edge("documents", "case_understand")
+    builder.add_conditional_edges("merge_documents", _route_document_comparison,
                                   {"document_comparison": "document_comparison", "payslip_route": "payslip_route"})
     builder.add_node("payslip_route", lambda state: {})
     builder.add_edge("document_comparison", "finish")
+    builder.add_node("contract_route", lambda state: {})
     builder.add_conditional_edges("payslip_route", _route_payslip_review,
-                                  {"payslip_review_v2": "payslip_review_v2", "case_understand": "case_understand"})
-    builder.add_conditional_edges("payslip_review_v2", lambda state: "finish" if state.get("payslip_v2_ok") else "case_understand",
-                                  {"finish": "finish", "case_understand": "case_understand"})
+                                  {"payslip_review_v2": "payslip_review_v2", "contract_route": "contract_route"})
+    builder.add_conditional_edges("payslip_review_v2", lambda state: "finish" if state.get("payslip_v2_ok") else "contract_route",
+                                  {"finish": "finish", "contract_route": "contract_route"})
     builder.add_edge("case_understand", "merge_facts")
     builder.add_edge("merge_facts", "merge_documents")
-    builder.add_conditional_edges("merge_documents", _route_contract_review,
+    builder.add_conditional_edges("contract_route", _route_contract_review,
                                   {"contract_review": "contract_review", "decide": "decide"})
     builder.add_edge("contract_review", "finish")
     builder.add_conditional_edges("decide", _route_decision,

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 FIELD_LABELS = {
+    "paid_hours": "기본급 산정 시간", "attendance_total_hours": "기재된 실근로시간 합계",
+    "attendance_period": "근무기록 집계 기간",
     "monthly_salary": "월급", "base_salary": "기본급", "hourly_wage": "시급",
     "bonus": "상여금", "overtime_pay": "연장근로수당", "night_pay": "야간근로수당",
     "holiday_pay": "휴일근로수당", "gross_pay": "공제 전 지급총액",

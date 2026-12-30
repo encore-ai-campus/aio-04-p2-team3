@@ -16,7 +16,7 @@ if not (WEB_DIR / "index.html").is_file():
 
 app = FastAPI(title="근로기준법.zip 통합 API", version="0.1.0")
 # M1이 M2 법령 Tool과 M3 문서 Tool을 호출하는 API를 먼저 등록한다.
-app.include_router(import_module("modules.1_agent_backend.api.router").router)
+app.include_router(import_module("1_agent_backend.api.router").router)
 
 
 @app.get("/", include_in_schema=False)

@@ -39,16 +39,22 @@ def _rows(data: dict[str, Any]) -> list[list[str]]:
             if len(box) < 4:
                 continue
             # M3 OCR uses four corner points; tests and other parsers may use x1,y1,x2,y2.
-            x, y = box[0] if isinstance(box[0], (list, tuple)) else box[:2]
+            if isinstance(box[0], (list, tuple)):
+                x = min(point[0] for point in box)
+                y = min(point[1] for point in box)
+                height = max(point[1] for point in box)-y
+            else:
+                x, y = box[:2]
+                height = box[3]-box[1]
             token_id = token.get("id")
             value = token.get("text")
             if not value and isinstance(token_id, int) and 0 <= token_id < len(masked_lines):
                 value = masked_lines[token_id]
             if value:
-                positioned.append((float(y), float(x), str(value).strip()))
+                positioned.append((float(y), float(x), str(value).strip(), max(1, float(height))))
         groups: list[list[tuple[float, float, str]]] = []
         for item in sorted(positioned):
-            if groups and abs(item[0] - groups[-1][0][0]) <= 7:
+            if groups and abs(item[0] - groups[-1][0][0]) <= .65 * min(item[3], groups[-1][0][3]):
                 groups[-1].append(item)
             else:
                 groups.append([item])
@@ -146,8 +152,8 @@ def extract_payslip(document: dict[str, Any]) -> dict[str, Any]:
         if hours is None and amount is not None and rate and multiplier:
             item["역산근로시간"] = float(Decimal(amount) / (Decimal(rate) * multiplier))
         formulas.append(item)
-    date_match = re.search(r"지급일\s*[:：]?\s*(20\d{2})[-./년]\s*(\d{1,2})[-./월]\s*(\d{1,2})", text)
-    period_match = re.search(r"귀속(?:연월|월)\s*[:：]?\s*(20\d{2})[-./년]\s*(\d{1,2})", text)
+    date_match = re.search(r"지급일\s*[:：|]?\s*(20\d{2})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})", text)
+    period_match = re.search(r"귀속(?:연월|월)\s*[:：|]?\s*(20\d{2})\s*[-./년]\s*(\d{1,2})", text)
     info = {"성명": None, "사번": None,
             "지급일": f"{date_match[1]}-{int(date_match[2]):02d}-{int(date_match[3]):02d}" if date_match else None,
             "귀속연월": f"{period_match[1]}-{int(period_match[2]):02d}" if period_match else None}

@@ -23,7 +23,6 @@ def get_registered_tools() -> dict[str, Any]:
     """M2, M3 모듈의 공개 Tool 함수를 한 곳에서 수집해 반환한다."""
     m2_search = _load_module("2_data_search/search.py", "m2_search")
     m2_fetch = _load_module("2_data_search/fetch.py", "m2_fetch")
-    m3_extract = _load_module("3_analytics/extract.py", "m3_extract")
     m3_calc = _load_module("3_analytics/calc.py", "m3_calc")
     m3_templates = _load_module(
                                 "3_analytics/template_search.py",
@@ -37,13 +36,14 @@ def get_registered_tools() -> dict[str, Any]:
     mapping = import_module("1_agent_backend.agent.term_mapping")
     guidance = import_module("1_agent_backend.agent.reference_guidance")
     knowledge = import_module("1_agent_backend.agent.external_knowledge")
+    document_ai = import_module("3_analytics.openai_document")
     
 
     return {
         "search_law_articles": m2_search.search_law_articles,
         "fetch_law_article": m2_fetch.fetch_law_article,
         "search_precedents": m2_fetch.search_precedents,
-        "extract_document_facts": m3_extract.extract_document_facts,
+        "extract_document_facts": document_ai.extract_document_facts,
         "calculate_labor": m3_calc.calculate_labor,
         "search_standard_templates": (
                         m3_templates.search_standard_templates

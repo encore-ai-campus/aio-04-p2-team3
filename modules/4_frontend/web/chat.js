@@ -172,6 +172,10 @@ function renderTurn(result, pending) {
   const weeklyPay=result.payroll?.requested_scope==="weekly_holiday";
   const first=answer.match(/^[\s\S]*?[.!?](?=\s|$)|^[^\n]+/u)?.[0] || answer;
   node.append(element("h2","chat-answer",first));
+  if(result.headline && result.answer && result.answer !== result.headline && !result.payroll && result.matched_issues?.length){
+    const explanation = result.answer.startsWith(result.headline) ? result.answer.slice(result.headline.length).trim() : result.answer;
+    if(explanation) node.append(element("p","chat-note",explanation));
+  }
   const rest=answer.slice(first.length).trim();
   if(rest){if(pending.fullQuestion==="계산식 보기")rest.split("\n").filter(Boolean).forEach(line=>node.append(element("p","chat-note",line)));else {const detail=element("details","chat-more");detail.append(element("summary","","답변 더 보기"),element("p","",rest));node.append(detail);}}
   if(result.headline&&!weeklyPay){if(result.roster_evidence&&result.summary?.length)node.append(renderRosterSummary(result.summary));else {const rows=(result.summary||[]).map(line=>{const match=String(line).match(/^\[([^\]]+)\]\s*([^:：]+)[:：]\s*(.+)$/u)||String(line).match(/^([^:：]+)[:：]\s*(.+)$/u);return match?.length===4?{status:match[1],item:match[2],detail:match[3]}:match?{status:"요약",item:match[1],detail:match[2]}:{status:"요약",item:"검토 내용",detail:String(line)};});if(!rows.length)(result.summary_items||[]).forEach(item=>rows.push({status:item.severity||"요약",item:item.title,detail:item.description}));if(rows.length)node.append(renderConclusionTable(rows));}if(result.cautions?.length||result.assumptions?.length){const more=element("details","chat-more");more.append(element("summary","","나머지 확인 항목"));[...(result.cautions||[]),...(result.assumptions||[])].forEach(line=>more.append(element("p","",line)));node.append(more);}}

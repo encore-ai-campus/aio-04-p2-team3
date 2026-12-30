@@ -47,6 +47,7 @@ class CaseState(BaseModel):
     assumptions: list[str] = Field(default_factory=list)
     answered_questions: list[str] = Field(default_factory=list)
     turn: int = 0
+    last_focus: dict[str, Any] = Field(default_factory=dict)
 
 
 class AgentState(TypedDict, total=False):

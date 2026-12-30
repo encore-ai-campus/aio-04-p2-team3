@@ -8,7 +8,13 @@ from pathlib import Path
 
 from .file_store import FILE_ID, upload_dir
 
-CACHE_VERSION = 2  # masked_pages 및 PyMuPDF 판독 결과가 없는 기존 캐시를 재사용하지 않는다.
+CACHE_VERSION = 4
+
+
+def _analysis_profile():
+    from modules.runtime_settings import enabled, model_for
+    return {'openai': enabled('M3_OPENAI_ENABLED') and bool(os.getenv('OPENAI_API_KEY')),
+            'model': model_for('M3_OPENAI_MODEL'), 'vision_model': model_for('M3_OPENAI_VISION_MODEL')}
 
 # Cache M3의 마스킹 결과만 저장한다. 원문은 저장하지 않으며 접근을 다시 검사한다.
 def _digest(path: Path) -> str:
@@ -34,7 +40,7 @@ def save_extraction(file_id: str, path: Path, result: dict) -> None:
     temporary = target.with_suffix(".tmp")
     try:
         with temporary.open("w", encoding="utf-8") as stream:
-            json.dump({"version": CACHE_VERSION, "sha256": _digest(path), "result": result}, stream, ensure_ascii=False)
+            json.dump({"version": CACHE_VERSION, "profile": _analysis_profile(), "sha256": _digest(path), "result": result}, stream, ensure_ascii=False)
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
@@ -44,8 +50,10 @@ def load_extraction(file_id: str, path: Path) -> dict | None:
     try:
         entry = json.loads(_cache_path(file_id).read_text(encoding="utf-8"))
         result = entry["result"]
-        if (entry.get("version") == CACHE_VERSION and entry["sha256"] == _digest(path)
+        if (entry.get("version") == CACHE_VERSION and entry.get('profile') == _analysis_profile() and entry["sha256"] == _digest(path)
                 and result.get("data", {}).get("masked")):
+            if result['data'].get('openai_analysis', {}).get('status') == 'failed':
+                return None
             return result
     except (OSError, ValueError, KeyError, TypeError):
         pass

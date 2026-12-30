@@ -125,13 +125,56 @@ def read_docx(path):
                         merged=any(tc.find('.//'+W+'gridSpan') is not None or tc.find('.//'+W+'vMerge') is not None for tc in tr.findall(W+'tc'))
                         append(" : ".join(cells), kind="table_row", part=name, table=table, row=row,
                                column_count=len(cells),merged_cells=merged)
-        if any(n.startswith(("word/footnotes", "word/endnotes")) for n in archive.namelist()):
+        note_parts = [n for n in archive.namelist() if n in {"word/footnotes.xml", "word/endnotes.xml"}]
+        if any(any(note.get(W+"type") not in {"separator", "continuationSeparator"}
+                       and (_paragraph_text(note).strip() or note.find('.//'+W+'drawing') is not None)
+                       for note in _xml(archive, name)) for name in note_parts):
             failures.append("DOCX 각주·미주는 별도 원본 확인이 필요합니다.")
     if not texts:
         texts, locations = [""], [dict(page=1, physical_page=None, kind="empty_document", part="word/document.xml")]
     return texts, ["text"]*len(texts), list(dict.fromkeys(failures)), locations
 
 # ── 기본 PDF·이미지 OCR ──
+def pdf_table_text(page, original):
+    """지급/공제 표의 실제 셀 위치로 읽기 순서를 복원한다. 숫자는 생성하지 않는다."""
+    if not re.search(r'(?:급여|임금)\s*명\s*세', original):
+        return original
+    spans = [span for block in page.get_text('dict').get('blocks', [])
+             for line in block.get('lines', []) for span in line.get('spans', [])
+             if span.get('text', '').strip()]
+    rows = []
+    for span in sorted(spans, key=lambda item: (item['bbox'][1], item['bbox'][0])):
+        box = span['bbox']
+        if rows and abs(box[1]-rows[-1][0]['bbox'][1]) <= .4 * min(
+                box[3]-box[1], rows[-1][0]['bbox'][3]-rows[-1][0]['bbox'][1]):
+            rows[-1].append(span)
+        else:
+            rows.append([span])
+    anchors = None
+    rendered = []
+    for row in rows:
+        row.sort(key=lambda item: item['bbox'][0])
+        compact = [re.sub(r'\s+', '', item['text']) for item in row]
+        if compact == ['지급항목', '지급액(원)', '공제항목', '공제액(원)']:
+            anchors = [(item['bbox'][0]+item['bbox'][2])/2 for item in row]
+        if anchors is None:
+            rendered.append(' | '.join(item['text'].strip() for item in row))
+            continue
+        if any(re.fullmatch(r'실수령액|실지급액|차인지급액', cell) for cell in compact):
+            rendered.append(' | '.join(item['text'].strip() for item in row))
+            anchors = None
+            continue
+        cells = [[] for _ in anchors]
+        for item in row:
+            center = (item['bbox'][0]+item['bbox'][2])/2
+            column = min(range(len(anchors)), key=lambda index: abs(center-anchors[index]))
+            cells[column].append(item['text'].strip())
+        rendered.append(' | '.join(' '.join(cell) for cell in cells))
+    if not any(re.sub(r'\s+', '', line).startswith('지급항목|지급액(원)|공제항목|공제액(원)') for line in rendered):
+        return original
+    return '\n'.join(rendered)
+
+
 @lru_cache(maxsize=1)
 def _engine():
     root = Path(os.environ.get("M3_RAPIDOCR_MODEL_DIR",str(Path(__file__).parent / ".ocr_models")))

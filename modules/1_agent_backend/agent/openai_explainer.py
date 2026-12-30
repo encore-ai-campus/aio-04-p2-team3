@@ -3,16 +3,11 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 from typing import Any
 
-from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field
 from .prompt_history import CURRENT
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODEL = "gpt-6.2-sol"
-
+from modules.runtime_settings import load_settings, model_for
 
 class IssueExplanation(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -39,7 +34,7 @@ def generate_explanations(summary_items: list[dict[str, Any]], client: Any = Non
     if not issues:
         return {}
 
-    load_dotenv(PROJECT_ROOT / ".env", override=False)
+    load_settings()
     if not os.getenv("OPENAI_API_KEY"):
         raise RuntimeError("OPENAI_API_KEY is not configured")
 
@@ -47,7 +42,7 @@ def generate_explanations(summary_items: list[dict[str, Any]], client: Any = Non
         from openai import OpenAI
         client = OpenAI(timeout=CURRENT["explanation_timeout_s"], max_retries=0)
     result = client.responses.parse(
-        model=os.getenv("OPENAI_MODEL", DEFAULT_MODEL),
+        model=model_for('OPENAI_MODEL'),
         instructions=(
             "너는 근로기준법 상담가입니다. 상담하듯 먼저 결론을 주고 그 근거를 사용자의 사실에 대입해 설명하세요. "
             "대화에서 확인된 사실, 문서나 법령으로 확정되는 정보는 다시 묻지 말고, 기본값이 있으면 가정하고 밝히세요. "

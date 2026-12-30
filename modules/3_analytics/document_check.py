@@ -51,7 +51,7 @@ CONTRACT_ITEMS = {
     "work_hours": ("근로시간", r"소정근로시간|근로시간|근무시간", "4"),
     "break_time": ("휴게시간", r"휴게시간|휴게(?=:)|점심시간|중식시간|식사시간", "4"),
     "working_days": ("근로일", r"근로일|근무일|근무요일", "5"),
-    "holidays": ("휴일", r"주휴일|휴일(?!근로|수당)|근무일/휴일", "5"),
+    "holidays": ("휴일", r"근무일/휴일|주휴일|휴일(?!근로|수당)", "5"),
     "annual_leave": ("연차유급휴가", r"연차유급휴가|연차휴가", "7"),
     "wage_amount": ("임금·보수 금액", r"월급|기본급|시급|일급|(?:월\(일,시간\)|일\(월,시간\)|시간\(일,월\))급|보수(?!는매월|는매주|는매일|는근로자의예금계좌)|임금(?!지급)", "6"),
     "payday": ("임금 지급일", r"임금지급일|급여지급일|지급일|지급기일|(?:임금|보수|급여)는(?=매월|매주|매일)", "6"),
@@ -149,10 +149,14 @@ def _candidates(field: str, lines: list[tuple[int, str, str]], items=None, state
     all_labels = re.compile("|".join(f"(?:{v[1]})" for v in items.values()))
     prefix = r"(?:^|[(（])" if field == "break_time" else r"^(?:\d+[.)]|[○•·ㆍㅇ-])*"
     pattern = re.compile(prefix + "(?:" + items[field][1] + ")")
+    inline = re.compile("(?:" + items[field][1] + r"):")
+    following_label = re.compile("|".join(f"(?:{v[1]}):" for key, v in items.items() if key != field))
+    def starts_field(line):
+        return all_labels.match(re.sub(r'^(?:\d+[.)]|[○•·ㆍㅇ-])*', '', line)) is not None
     found = []
     for index, (page, raw, method) in enumerate(lines):
         compact = _compact(raw)
-        match = pattern.search(compact)
+        match = pattern.search(compact) or inline.search(compact)
         if match is None:
             continue
         tail = compact[match.end():]
@@ -163,10 +167,16 @@ def _candidates(field: str, lines: list[tuple[int, str, str]], items=None, state
         if tail.startswith(("및", "/")) and ":" not in tail:
             continue
         excerpt, value = raw, tail
-        if (not tail or tail == ":") and index + 1 < len(lines):
+        # Explicit inline labels can share one table cell or paragraph.
+        following = following_label.search(tail.lstrip(':'))
+        if following and following.start() > 0:
+            offset = len(tail)-len(tail.lstrip(':'))
+            tail = tail[:offset+following.start()]
+        excerpt, value = raw, tail
+        if (not tail or tail in {":", "|"}) and index + 1 < len(lines):
             next_page, next_line, _ = lines[index + 1]
             next_compact = _compact(next_line)
-            if next_page == page and not all_labels.search(next_compact) and not re.match(r"\d+[.)]", next_compact):
+            if next_page == page and not starts_field(next_compact) and not re.match(r"\d+[.)]", next_compact):
                 value = next_compact
                 excerpt += "\n" + next_line
         state = state_fn(value, field)
